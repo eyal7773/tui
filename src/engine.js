@@ -16,6 +16,10 @@ const HTML_NS = 'http://www.w3.org/1999/xhtml';
 // An element one can type in, not one switched off inside an editable area.
 const EDITABLE = '[contenteditable]:not([contenteditable="false"])';
 
+// A modal dialog, open over the page. Asked inside a try: a browser without
+// the :modal selector throws.
+const MODAL_DIALOG = 'dialog:modal, [aria-modal="true"]';
+
 // How long the search for targets is trusted when nothing on the page
 // changed (see discover).
 const DISCOVERY_MAX_AGE_MS = 2000;
@@ -570,7 +574,7 @@ class SpatialEngine {
     /** Whether el is in a modal dialog, which the page means to be used before the rest. */
     inModalDialog(el) {
         try {
-            return !!this.composedClosest(el, 'dialog:modal, [aria-modal="true"]');
+            return !!this.composedClosest(el, MODAL_DIALOG);
         } catch (e) {
             // :modal unsupported; the aria-modal half is checked on its own.
             return !!this.composedClosest(el, '[aria-modal="true"]');
@@ -3092,7 +3096,7 @@ class SpatialEngine {
         if (!back || !moves.some(m => m === el || this.composedContains(el, m))) return;
         let modal;
         try {
-            modal = this.composedClosest(back, 'dialog:modal, [aria-modal="true"]');
+            modal = this.composedClosest(back, MODAL_DIALOG);
         } catch (e) {
             modal = this.composedClosest(back, '[aria-modal="true"]'); // :modal unsupported
         }
@@ -3118,7 +3122,7 @@ class SpatialEngine {
         if (!el || el === document.body || el === document.documentElement || !el.isConnected) return null;
         let dialogs;
         try {
-            dialogs = document.querySelectorAll('dialog:modal, [aria-modal="true"]');
+            dialogs = document.querySelectorAll(MODAL_DIALOG);
         } catch (e) {
             dialogs = document.querySelectorAll('[aria-modal="true"]'); // :modal unsupported
         }
