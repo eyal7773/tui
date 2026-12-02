@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A code editor's scroller</title>
+<style>
+  body { font: 16px/1.5 sans-serif; margin: 20px; }
+  .modes { display: flex; gap: 6px; margin-bottom: 16px; }
+  .editor { width: 600px; border: 1px solid #888; border-radius: 4px; }
+  .scroller { overflow: auto; outline: none; }
+  .content { min-height: 28px; padding: 4px 8px; font-family: monospace; white-space: pre; outline: none; }
+  .placeholder { color: #999; pointer-events: none; }
+  #run { margin-top: 16px; }
+</style>
+</head>
+<body>
+  <!-- A code editor as CodeMirror builds it: the scroller has
+       tabindex="-1" and holds the editable content at the same size.
+       The ring stops on the scroller, and Enter must go into the content,
+       because a script click() on the scroller puts no caret anywhere. -->
+  <div class="modes" role="radiogroup">
+    <button id="simple" role="radio" aria-checked="false" tabindex="-1">Simple</button>
+    <button id="query" role="radio" aria-checked="true" tabindex="0">Query</button>
+  </div>
+  <div class="editor">
+    <div class="scroller" id="scroller" tabindex="-1">
+      <div class="content" id="content" contenteditable="true" role="textbox" aria-multiline="true"><span class="placeholder" contenteditable="false" aria-hidden="true">Write a query, for example: color:"blue"</span></div>
+    </div>
+  </div>
+  <button id="run">Run</button>
+</body>
+</html>

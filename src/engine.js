@@ -1319,12 +1319,13 @@ class SpatialEngine {
             const wrapper = (active && active._tui_input) ? active :
                 (this.lastActiveElement && this.lastActiveElement._tui_input) ? this.lastActiveElement :
                     null;
+            const held = wrapper ? wrapper._tui_input : this.editableHeldBy(active);
 
-            if (wrapper && wrapper._tui_input) {
+            if (held) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
 
-                const input = wrapper._tui_input;
+                const input = held;
                 this.arrival = null;
                 this.arrivedIn = null;
                 LOG.event('enter-input', { input: LOG.describe(input) });
@@ -3198,6 +3199,25 @@ class SpatialEngine {
     }
 
     /**
+     * The editable area a box the page made focusable is there for, or null.
+     * The candidate filter keeps a plain box with a tabindex, neither a
+     * control nor drawn to be clicked, when it holds one (Telegram's message
+     * box). Enter on it goes into that area, as on a wrapper the engine
+     * focused for its text box: a click() puts no caret anywhere. A code
+     * editor's scroller (CodeMirror) holds its editable content at the same
+     * size, the ring went round the scroller, and Enter clicked it again and
+     * again while nothing could be typed.
+     */
+    editableHeldBy(el) {
+        if (!el || !el.isConnected || el.isContentEditable || !el.hasAttribute('tabindex')) return null;
+        const targetRules = window.TuiTargetRules;
+        if (!targetRules || !targetRules.isGenericTag(el) || targetRules.hasInteractiveRole(el)) return null;
+        if (getComputedStyle(el).cursor === 'pointer') return null;
+        const editable = el.querySelector('[contenteditable]:not([contenteditable="false"])');
+        return editable && editable.isContentEditable ? editable : null;
+    }
+
+    /**
      * Detects auxiliary UI elements that shouldn't be navigation targets.
      * These are elements added by UI frameworks for visual/accessibility purposes
      * but aren't meant for direct keyboard navigation.
@@ -3622,8 +3642,8 @@ class SpatialEngine {
                     // Exception: allow wrapper divs that contain a contenteditable (e.g. Telegram's
                     // div.input-message-container[tabindex="-1"]).  These are genuine text-input containers
                     // whose cursor is 'text', not 'pointer', so they'd be wrongly rejected by the checks
-                    // above.  Pressing Enter on such a wrapper will simulate a click, which naturally
-                    // focuses the inner contenteditable so the user can type.
+                    // above.  Enter on such a wrapper goes into the contenteditable (see editableHeldBy),
+                    // so the user can type.
                     const containsEditable = !hasInteractiveRole && !looksClickable &&
                         !!el.querySelector('[contenteditable]:not([contenteditable="false"])');
 

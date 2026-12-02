@@ -1,0 +1,11 @@
+# Enter on a code editor's scroller (tabindex=-1, around the editable content at the same size) goes into the content, so typing writes there; Escape leaves it and ArrowDown steps on.
+pages/editor-in-scroller.html
+start:css=#simple
+key:ArrowDown
+key:Enter
+type:size:3
+wait:200
+eval:(() => { const c = document.getElementById('content'); if (document.activeElement !== c) throw new Error('Enter left focus on ' + (document.activeElement.id || document.activeElement.tagName)); if (!c.textContent.includes('size:3')) throw new Error('nothing was typed into the editor'); return 'typed into the editor'; })()
+key:Escape
+key:ArrowDown
+expect:Run
