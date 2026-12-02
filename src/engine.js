@@ -12,6 +12,10 @@ const LOG = window.TuiLog || {
 // An element one can type in, not one switched off inside an editable area.
 const EDITABLE = '[contenteditable]:not([contenteditable="false"])';
 
+// A control of its own: a link, a button, a field, or anything in the tab
+// order. A box around a text box that holds one is more than its wrapper.
+const CONTROL = 'a[href], button, input, select, textarea, [role="button"], [role="link"], [tabindex]:not([tabindex="-1"])';
+
 // A modal dialog, open over the page. Asked inside a try: a browser without
 // the :modal selector throws.
 const MODAL_DIALOG = 'dialog:modal, [aria-modal="true"]';
@@ -2639,7 +2643,7 @@ class SpatialEngine {
     wrappedBoxRect(el) {
         const input = el._tui_input;
         if (!input || input === el || !input.isConnected || !el.contains(input)) return null;
-        const others = el.querySelectorAll('a[href], button, input, select, textarea, [role="button"], [role="link"], [tabindex]:not([tabindex="-1"])');
+        const others = el.querySelectorAll(CONTROL);
         for (const other of others) {
             if (other === input || input.contains(other)) continue;
             const r = other.getBoundingClientRect();
@@ -3231,10 +3235,9 @@ class SpatialEngine {
         if (kept && kept.isConnected && kept.contains(el)) return kept;
         if (!['text', 'search', 'email', 'url', 'tel', 'password', 'number'].includes((el.type || 'text').toLowerCase())) return null;
         if (el.getBoundingClientRect().width >= 10) return null;
-        const others = 'a[href], button, input, select, textarea, [role="button"], [role="link"], [tabindex]:not([tabindex="-1"])';
         let box = el.parentElement;
         for (let depth = 0; box && box !== document.body && depth < 6; depth++, box = box.parentElement) {
-            for (const other of box.querySelectorAll(others)) {
+            for (const other of box.querySelectorAll(CONTROL)) {
                 if (other !== el && !(other.tagName === 'INPUT' && other.type === 'hidden')) return null;
             }
             const r = box.getBoundingClientRect();
