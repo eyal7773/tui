@@ -3326,9 +3326,10 @@ class SpatialEngine {
 
             if (position === 'absolute' || position === 'fixed') {
                 // Check if parent or previous sibling is also focusable
+                const focusable = 'a, button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
                 const parent = el.parentElement;
                 if (parent) {
-                    const parentIsFocusable = parent.matches('a, button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
+                    const parentIsFocusable = parent.matches(focusable);
                     if (parentIsFocusable) {
                         return true; // Likely a touch target over the parent
                     }
@@ -3336,7 +3337,7 @@ class SpatialEngine {
                     // Check previous sibling
                     const prevSibling = el.previousElementSibling;
                     if (prevSibling) {
-                        const siblingIsFocusable = prevSibling.matches('a, button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
+                        const siblingIsFocusable = prevSibling.matches(focusable);
                         if (siblingIsFocusable) {
                             return true; // Likely a touch target near the sibling
                         }
