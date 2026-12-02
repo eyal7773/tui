@@ -13,6 +13,9 @@ const LOG = window.TuiLog || {
 // with a hyphen). No other element can host a shadow root.
 const HTML_NS = 'http://www.w3.org/1999/xhtml';
 
+// An element one can type in, not one switched off inside an editable area.
+const EDITABLE = '[contenteditable]:not([contenteditable="false"])';
+
 // How long the search for targets is trusted when nothing on the page
 // changed (see discover).
 const DISCOVERY_MAX_AGE_MS = 2000;
@@ -2661,7 +2664,7 @@ class SpatialEngine {
         if (role === 'gridcell') {
             const flow = Array.from(el.children)
                 .filter(c => !/absolute|fixed/.test(window.getComputedStyle(c).position));
-            const i = flow.findIndex(c => c.querySelector('a, button, input, select, textarea, [contenteditable]:not([contenteditable="false"])'));
+            const i = flow.findIndex(c => c.querySelector('a, button, input, select, textarea, ' + EDITABLE));
             if (i < 1) return null;
             below = flow[i];
         } else if (role === 'treeitem') {
@@ -2838,7 +2841,7 @@ class SpatialEngine {
         const controls = 'a[href], button, input, select, textarea, label, summary, iframe, ' +
             '[role="button"], [role="link"], [role="menuitem"], [role="tab"], [role="option"], ' +
             '[role="treeitem"], [role="checkbox"], [role="radio"], [role="switch"], ' +
-            '[contenteditable]:not([contenteditable="false"])';
+            EDITABLE;
         // The extension's own menu has pointer rows too.
         const ours = '#tui-menu-container, #tui-hint, #tui-text-badge, #tui-help, #tui-scroll-cue, #tui-toggle-cue';
         const found = [];
@@ -3260,7 +3263,7 @@ class SpatialEngine {
         const targetRules = window.TuiTargetRules;
         if (!targetRules || !targetRules.isGenericTag(el) || targetRules.hasInteractiveRole(el)) return null;
         if (getComputedStyle(el).cursor === 'pointer') return null;
-        const editable = el.querySelector('[contenteditable]:not([contenteditable="false"])');
+        const editable = el.querySelector(EDITABLE);
         return editable && editable.isContentEditable ? editable : null;
     }
 
@@ -3360,7 +3363,7 @@ class SpatialEngine {
         // NOTE: We MUST include tabindex="-1" because many modern apps (like WhatsApp) manage focus programmatically
         // on list items using roving tabindex, usually setting them to -1 when not active.
         // NOTE: We include 'label' because modern UIs use labels as interactive controls (dropdowns, custom checkboxes, toggles)
-        const selector = 'a, button, input, select, textarea, label, iframe, frame, object, embed, summary, [tabindex], [contenteditable]:not([contenteditable="false"])';
+        const selector = 'a, button, input, select, textarea, label, iframe, frame, object, embed, summary, [tabindex], ' + EDITABLE;
         // The document and every shadow root in it (see shadowRoots). The
         // observer only watches the document, so each root is watched too,
         // or a feed filling in inside a component would never mark us dirty.
@@ -3692,7 +3695,7 @@ class SpatialEngine {
                     // above.  Enter on such a wrapper goes into the contenteditable (see editableHeldBy),
                     // so the user can type.
                     const containsEditable = !hasInteractiveRole && !looksClickable &&
-                        !!el.querySelector('[contenteditable]:not([contenteditable="false"])');
+                        !!el.querySelector(EDITABLE);
 
                     if (!hasInteractiveRole && !looksClickable && !el.isContentEditable && !containsEditable) {
                         // It's a generic wrapper with tabindex but no interactive indicators.
