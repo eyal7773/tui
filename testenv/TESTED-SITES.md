@@ -349,6 +349,7 @@ Etsy, Yelp, Ars Technica, NIH (Cloudflare check), Al Jazeera (connection timed o
 | TimeWatch | Attendance page (report zip): Enter on a link with no href that a script handles did nothing visible. Not reproduced: the page needs a login, and the saved copy holds none of the scripts that handle the link | - |
 | Coralogix | Logs explorer (report zip): ArrowDown from a toolbar button scrolled the logs box. Not reproduced: the page needs a login and its saved copy lays out differently without the app's scripts | - |
 | AWS console | Auto Scaling group details, page drawn into one big frame (report zip): the F10 menu showed in the frame without F10. Not reproduced: the steps into and out of the frame from the log show no menu on the saved copy, and a frame's own key presses are not logged, so what was pressed inside it is unknown | - |
+| Notion | A page with an image block between two text blocks (report zip): ArrowDown and ArrowUp go from one text block to the other, past the image. Not fixed: nothing marks the image as clickable (no link, role, tabindex or pointer cursor; the page gives it the default cursor), and the page handles its clicks from a listener higher up. A rule that made it a stop would have to key on Notion's own markup, or make every picture on every page a stop | - |
 
 ## Dropped
 
