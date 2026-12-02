@@ -1,0 +1,23 @@
+# In a row of filters, ArrowLeft and ArrowRight step onto the dropdowns one can type in, whose input is sized to its text (2px while empty, as react-select draws it): the ring goes round the dropdown's field, also while typing widens the input; Enter goes into the input, and Escape comes back out.
+pages/autosize-dropdowns.html
+click:css=#member
+key:Escape
+key:ArrowLeft
+expect-ring:css=#team-field
+key:ArrowLeft
+expect-ring:css=#region-field
+key:ArrowRight
+key:ArrowRight
+key:ArrowRight
+expect-ring:css=#language-field
+key:ArrowLeft
+key:ArrowLeft
+key:Enter
+type:Blue
+wait:200
+eval:(() => { const t = document.getElementById('team'); if (document.activeElement !== t) throw new Error('Enter left focus on ' + (document.activeElement.id || document.activeElement.tagName)); if (t.value !== 'Blue') throw new Error('typed ' + JSON.stringify(t.value)); return 'typed into the dropdown, now ' + t.offsetWidth + 'px wide'; })()
+expect-ring:css=#team-field
+key:Escape
+expect-ring:css=#team-field
+key:ArrowRight
+expect:Member number

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A row of filters with type-in dropdowns</title>
+<style>
+  body { font: 14px/1.4 sans-serif; margin: 20px; }
+  .row { display: flex; gap: 20px; }
+  .col { width: 220px; }
+  .col label { display: block; margin-bottom: 4px; }
+  /* A dropdown as react-select draws it: the field is a bordered box, and
+     the input in it is sized to its text, 2px wide while empty. */
+  .control { display: flex; align-items: center; min-height: 36px; border: 1px solid #ccc;
+             border-radius: 4px; background: #fff; cursor: default; }
+  .value { flex: 1; display: grid; padding: 2px 8px; }
+  .value > * { grid-area: 1 / 1; }
+  .placeholder { color: #888; }
+  .value input { box-sizing: content-box; width: 2px; border: 0; padding: 0; outline: 0;
+                 background: 0; font: inherit; }
+  .indicator { padding: 8px; color: #ccc; }
+  .plain { box-sizing: border-box; width: 100%; height: 36px; padding: 4px 8px; }
+  .buttons { margin-top: 10px; }
+</style>
+</head>
+<body>
+  <!-- The arrows step along the row of filters, the dropdowns included,
+       and Enter goes into a dropdown's input. -->
+  <div class="row">
+    <div class="col"><label>Region</label>
+      <div class="control" id="region-field"><div class="value"><div class="placeholder">Choose a region</div><div><input id="region" type="text" autocomplete="off" aria-autocomplete="list"></div></div><div class="indicator" aria-hidden="true">&#9662;</div></div>
+    </div>
+    <div class="col"><label>Team</label>
+      <div class="control" id="team-field"><div class="value"><div class="placeholder">Choose a team</div><div><input id="team" type="text" autocomplete="off" aria-autocomplete="list"></div></div><div class="indicator" aria-hidden="true">&#9662;</div></div>
+    </div>
+    <div class="col"><label>Member number</label><input id="member" class="plain" type="number" value="0"></div>
+    <div class="col"><label>Language</label>
+      <div class="control" id="language-field"><div class="value"><div class="placeholder">Choose a language</div><div><input id="language" type="text" autocomplete="off" aria-autocomplete="list"></div></div><div class="indicator" aria-hidden="true">&#9662;</div></div>
+    </div>
+  </div>
+  <div class="buttons"><button id="cancel">Cancel</button> <button id="search">Search</button></div>
+  <script>
+    // The input grows with what is typed, and the placeholder goes.
+    document.querySelectorAll('.value input').forEach((input) => input.addEventListener('input', () => {
+      input.style.width = (2 + input.value.length * 9) + 'px';
+      input.closest('.value').querySelector('.placeholder').style.visibility = input.value ? 'hidden' : '';
+    }));
+  </script>
+</body>
+</html>

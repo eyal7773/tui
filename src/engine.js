@@ -1238,8 +1238,12 @@ class SpatialEngine {
                 // could never leave it. Back in so soon, the box is taken as
                 // untouched, and the arrows step on (see isUntouchedBox).
                 this.arrival = { box: active, at: performance.now() };
-                // Return focus to wrapper if possible, otherwise blur
-                const parent = active.parentElement;
+                // Return focus to wrapper if possible, otherwise blur. The
+                // wrapper may be further up, round the field (see fieldFaceOf).
+                let parent = active.parentElement;
+                for (let up = parent; up && up !== document.body; up = up.parentElement) {
+                    if (up._tui_input === active) { parent = up; break; }
+                }
                 if (parent && parent.hasAttribute('tabindex')) {
                     parent.focus();
                 } else {
@@ -2587,6 +2591,10 @@ class SpatialEngine {
         const box = this.wrappedBoxRect(el);
         if (box) return box;
         const rect = el.getBoundingClientRect();
+        if (el.tagName === 'INPUT' && (rect.width < 10 || el._tui_face)) {
+            const face = this.fieldFaceOf(el);
+            if (face) return face.getBoundingClientRect();
+        }
         if (rect.width < 4 || rect.height < 4) {
             const stretched = this.stretchedRect(el);
             if (stretched) return stretched;
@@ -3196,6 +3204,45 @@ class SpatialEngine {
         }
 
         return false;
+    }
+
+    /**
+     * The field a text box too narrow to see is drawn as, or null. A
+     * dropdown one can type in (react-select) sizes its input to the text in
+     * it, 2px wide while empty, inside a field as wide as a column. Measured
+     * by itself, the input was dropped as a hidden helper, and the arrows
+     * went past every such dropdown: ArrowLeft along a row of filters went
+     * over three of them to a button below. The field is the nearest box
+     * around the input drawn with a border, a background or a shadow, and
+     * holding no other control. The input is measured as it, and the ring is
+     * drawn round it (see focusElement), also once typing has widened the
+     * input: the field found is kept.
+     */
+    fieldFaceOf(el) {
+        if (!el || el.tagName !== 'INPUT') return null;
+        const kept = el._tui_face;
+        if (kept && kept.isConnected && kept.contains(el)) return kept;
+        if (!['text', 'search', 'email', 'url', 'tel', 'password', 'number'].includes((el.type || 'text').toLowerCase())) return null;
+        if (el.getBoundingClientRect().width >= 10) return null;
+        const others = 'a[href], button, input, select, textarea, [role="button"], [role="link"], [tabindex]:not([tabindex="-1"])';
+        let box = el.parentElement;
+        for (let depth = 0; box && box !== document.body && depth < 6; depth++, box = box.parentElement) {
+            for (const other of box.querySelectorAll(others)) {
+                if (other !== el && !(other.tagName === 'INPUT' && other.type === 'hidden')) return null;
+            }
+            const r = box.getBoundingClientRect();
+            if (r.width < 10 || r.height < 10) continue;
+            const s = window.getComputedStyle(box);
+            const border = ['Top', 'Right', 'Bottom', 'Left'].some(side =>
+                parseFloat(s['border' + side + 'Width']) > 0 && s['border' + side + 'Style'] !== 'none');
+            const fill = !/^(transparent|rgba\(\d+, \d+, \d+, 0\))$/.test(s.backgroundColor);
+            if (!border && !fill && s.boxShadow === 'none') continue;
+            // A field, not a panel with one box in it.
+            if (r.height > 150) return null;
+            el._tui_face = box;
+            return box;
+        }
+        return null;
     }
 
     /**
@@ -4313,7 +4360,9 @@ class SpatialEngine {
         // Improvement: Only wrap inputs that need arrow keys (Text, Select).
         // Buttons, checkboxes, etc. can be focused directly.
         if (this.shouldTrapArrows(el)) {
-            const parent = el.parentElement;
+            // A box too narrow to see is reached through the field it is
+            // drawn as (see fieldFaceOf), so the ring goes round the field.
+            const parent = this.fieldFaceOf(el) || el.parentElement;
             if (parent) {
                 // Make parent focusable if not already
                 if (!parent.hasAttribute('tabindex')) {
