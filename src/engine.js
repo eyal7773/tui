@@ -9,10 +9,6 @@ const LOG = window.TuiLog || {
     event() {}, detail() {}, error() {}, describe: () => '', verbose: false
 };
 
-// The HTML elements attachShadow accepts, besides custom elements (a name
-// with a hyphen). No other element can host a shadow root.
-const HTML_NS = 'http://www.w3.org/1999/xhtml';
-
 // An element one can type in, not one switched off inside an editable area.
 const EDITABLE = '[contenteditable]:not([contenteditable="false"])';
 
@@ -23,6 +19,10 @@ const MODAL_DIALOG = 'dialog:modal, [aria-modal="true"]';
 // How long the search for targets is trusted when nothing on the page
 // changed (see discover).
 const DISCOVERY_MAX_AGE_MS = 2000;
+
+// The HTML elements attachShadow accepts, besides custom elements (a name
+// with a hyphen). No other element can host a shadow root.
+const HTML_NS = 'http://www.w3.org/1999/xhtml';
 const SHADOW_HOSTS = new Set([
     'article', 'aside', 'blockquote', 'body', 'div', 'footer',
     'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'main', 'nav', 'p',
