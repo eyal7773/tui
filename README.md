@@ -334,6 +334,8 @@ see [`.github/workflows/release.yml`](.github/workflows/release.yml).
     ```
 
 5.  Deletes releases older than the newest few (see below).
+6.  On a run started by hand, sends the zip to the Chrome Web Store if asked to
+    (see [Publishing to the Chrome Web Store](#publishing-to-the-chrome-web-store)).
 
 ### Retention — only the newest 5 releases are kept
 
@@ -389,6 +391,55 @@ for the very first release, when there is no tag yet.
 
 Nothing is committed back to `main`, so your local clone is never left behind after a
 release and pushes are never rejected as non-fast-forward.
+
+### Publishing to the Chrome Web Store
+
+A push only makes a GitHub release. Sending a build to the store is a choice made by
+hand, because every store version goes through Google's review:
+
+1.  **Actions › Release Extension › Run workflow**, on `main`.
+2.  Pick what **Send this build to the Chrome Web Store?** should do:
+    -   `no`: a normal release, like a push.
+    -   `submit, publish by itself once approved`: it goes live as soon as review passes.
+    -   `submit, I press Publish after approval`: once approved it waits in the
+        [Developer Dashboard](https://chrome.google.com/webstore/devconsole) until you
+        press **Publish** there.
+
+The run makes a new release as usual, then its last step,
+[`scripts/chrome-store.js`](scripts/chrome-store.js), uploads that release's zip
+through the store's V2 API and submits it. The step fails, and says why, when a
+version is still in review (wait for it or cancel it in the dashboard first) or
+when the store refuses the zip. The GitHub release stays either way.
+
+**One-time setup.** The step needs four repository secrets
+(**Settings › Secrets and variables › Actions**, or `gh secret set NAME`):
+
+| Secret | Where it comes from |
+| :--- | :--- |
+| `CWS_PUBLISHER_ID` | Developer Dashboard › **Publisher › Settings** |
+| `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET` | the OAuth client made in steps 1–3 below |
+| `CWS_REFRESH_TOKEN` | step 4 below |
+
+1.  In the [Google Cloud console](https://console.cloud.google.com/), make a project
+    and enable the **Chrome Web Store API** for it.
+2.  Set up the OAuth consent screen (**Google Auth Platform**): user type **External**,
+    then **publish the app** ("In production"). Left in "Testing", Google expires the
+    refresh token after 7 days and the store step starts failing. An unverified app is
+    fine: only you sign in to it, and you click past the "Google hasn't verified this
+    app" warning once.
+3.  Create an **OAuth client ID** of type **Web application**, with
+    `https://developers.google.com/oauthplayground` as an authorized redirect URI.
+    Its ID and secret are `CWS_CLIENT_ID` and `CWS_CLIENT_SECRET`.
+4.  Open the [OAuth Playground](https://developers.google.com/oauthplayground). Under the
+    gear, tick **Use your own OAuth credentials** and enter the client ID and secret.
+    In step 1 type the scope `https://www.googleapis.com/auth/chromewebstore`, press
+    **Authorize APIs** and sign in with the Google account that owns the extension.
+    In step 2 press **Exchange authorization code for tokens** and copy the
+    **refresh token**: that is `CWS_REFRESH_TOKEN`.
+
+The extension's store id is not a secret; it sits in `CWS_ITEM_ID` near the top of
+`release.yml`. The released version is always higher than the store's, since the tags
+only go up, so the store's "version must be higher" rule takes care of itself.
 
 ### The website
 

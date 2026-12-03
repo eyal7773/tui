@@ -3,7 +3,19 @@ name: Release Extension
 on:
   push:
     branches: [main]
+  # Run by hand (Actions > Release Extension > Run workflow) to also send the
+  # build to the Chrome Web Store. A push never does: every store version goes
+  # through a review, so a person picks which builds are worth one.
   workflow_dispatch:
+    inputs:
+      store:
+        description: Send this build to the Chrome Web Store?
+        type: choice
+        default: "no"
+        options:
+          - "no"
+          - submit, publish by itself once approved
+          - submit, I press Publish after approval
 
 permissions:
   contents: write
@@ -16,6 +28,8 @@ env:
   # How many releases to keep. Older ones (and their tags) are deleted after
   # each successful release. Set to 0 to disable pruning.
   KEEP_RELEASES: "5"
+  # The extension's id in the Chrome Web Store (the end of its store address).
+  CWS_ITEM_ID: oomkmmphonadmacagkoadcemembddpno
 
 jobs:
   release:
@@ -133,6 +147,8 @@ jobs:
           {
             echo "Unpacked build of TUI Navigator v$VERSION."
             echo
+            echo "To use TUI Navigator, install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/tui-navigator/oomkmmphonadmacagkoadcemembddpno) instead: Chrome keeps it up to date. This build is for trying a version before it reaches the store."
+            echo
             echo "**Install (Developer mode):**"
             echo
             echo "1. Download \`tui-navigator-v$VERSION.zip\` below and unzip it."
@@ -187,3 +203,20 @@ jobs:
             echo "Deleting release $tag (and its tag)"
             gh release delete "$tag" --yes --cleanup-tag
           done < dist/stale.txt
+
+      # Last, so a store that refuses the build never leaves old releases
+      # unpruned. The GitHub release above stands either way.
+      - name: Submit to the Chrome Web Store
+        if: github.event_name == 'workflow_dispatch' && inputs.store != 'no'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          STORE: ${{ inputs.store }}
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+        run: |
+          set -euo pipefail
+          staged=""
+          case "$STORE" in *"press Publish"*) staged="--staged" ;; esac
+          node scripts/chrome-store.js "dist/tui-navigator-v$VERSION.zip" $staged
