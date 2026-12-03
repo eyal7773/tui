@@ -1,6 +1,6 @@
 {
   "base": "https://eyal7773.github.io/tui/",
-  "storeUrl": "",
+  "storeUrl": "https://chromewebstore.google.com/detail/tui-navigator/oomkmmphonadmacagkoadcemembddpno",
   "languages": ["en", "he", "es", "zh", "ar", "pt", "id", "fr", "ja", "ru", "de", "hi"],
   "fonts": {
     "he": "family=Frank+Ruhl+Libre:wght@400;500;700&family=Heebo:wght@400;600",

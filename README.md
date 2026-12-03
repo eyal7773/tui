@@ -8,7 +8,13 @@ TUI Navigator is a chrome extension that transforms the browsing experience on d
 
 ## Installation Instructions
 
-### Option A — Download a release (recommended)
+### Install from the Chrome Web Store (recommended)
+
+[**Add TUI Navigator to Chrome**](https://chromewebstore.google.com/detail/tui-navigator/oomkmmphonadmacagkoadcemembddpno) — free, and Chrome keeps it up to date.
+
+The options below are for trying a build before it reaches the store, or for working on the code.
+
+### Option A — Download a release
 
 Every push to `main` builds a new release automatically via GitHub Actions.
 
@@ -397,7 +403,7 @@ more languages each under a folder of its own (`docs/he/`, `docs/es/`, `docs/zh/
   (`zh-Hans`, `pt-BR`), `dir` is `rtl` for Hebrew and Arabic.
 - `site/site.json` — the languages (the first is the root page), `fonts` from Google
   Fonts for scripts the default faces draw badly, the site's address, and `storeUrl`: the Chrome Web
-  Store link. While it is empty the buttons say "coming soon".
+  Store link. The buttons link to it; while it is empty they say "coming soon" instead.
 
 Then run `npm run build-site` (and `npm run sync-site-figure` after changing the
 figure). `npm test` fails while `docs/` is stale, while a language is missing a text
