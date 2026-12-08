@@ -31,6 +31,8 @@
  *   shot[:<name>]    screenshot into .work/shots/
  *   goto:<url>       navigate
  *   eval:<js>        run JS in the page and print the result
+ *   eval-frames:<js> run JS in the page and in every frame, and print each
+ *                    frame's address and result
  *   ring             print where the ring is
  *   timing           print how long the extension took in this run: its
  *                    scripts loading in the page and in each frame, each
@@ -392,6 +394,13 @@ async function runStep(page, step, state) {
         case 'motion': await page.emulateMedia({ reducedMotion: arg || 'reduce' }); console.log(`  motion ${arg || 'reduce'}`); break;
         case 'goto': await page.goto(arg, { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(1500); break;
         case 'eval': console.log('  eval  ', await page.evaluate(arg)); break;
+        case 'eval-frames':
+            for (const frame of page.frames()) {
+                let result;
+                try { result = await frame.evaluate(arg); } catch (e) { result = `(${e.message.split('\n')[0]})`; }
+                console.log(`  eval   ${frame.url().slice(0, 80)}\n         ${result}`);
+            }
+            break;
         case 'profile': {
             const [key, times] = arg.split('*');
             const presses = Number(times) || 1;
