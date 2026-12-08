@@ -1,0 +1,75 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>List whose tab stop is on a link in a row</title>
+<style>
+  body { font: 15px sans-serif; margin: 0; }
+  main { width: 900px; margin: 30px auto; }
+  #toolbar { display: flex; gap: 24px; padding: 10px; border: 1px solid #ccc; }
+  ul { list-style: none; margin: 0; padding: 0; border: 1px solid #ccc; border-top: 0; }
+  li { display: grid; grid-template-columns: 1fr 200px 40px; gap: 6px; padding: 8px 12px; border-top: 1px solid #ddd; }
+  li h4 { margin: 0 0 4px; font-size: 16px; }
+  li .meta { font-size: 13px; color: #555; }
+  #page[hidden], #list[hidden] { display: none; }
+</style></head>
+<body>
+  <main>
+    <div id="list-view">
+      <!-- A list of runs. The list keeps one tab stop for all its rows,
+           and the page left it on a link inside the first row, the run's
+           author, so every row and every run's own link holds -1. Focus on
+           a link in a row moves on to the row. -->
+      <div id="toolbar"><strong>Runs</strong><button id="refresh">Auto-refresh: 10s</button></div>
+      <ul id="list">
+        <li id="row-1" tabindex="-1">
+          <div><h4><a id="run-1" href="#run" tabindex="-1">Build and publish → staging</a></h4>
+            <div class="meta">Run 41: started by <a id="author-1" href="#person" tabindex="0">robin-oak</a></div></div>
+          <div><a href="#branch" tabindex="-1">main</a></div>
+          <button tabindex="-1" aria-haspopup="true" aria-label="More actions for run 41">…</button>
+        </li>
+        <li id="row-2" tabindex="-1">
+          <div><h4><a id="run-2" href="#run" tabindex="-1">Build and publish → test</a></h4>
+            <div class="meta">Run 40: started by <a href="#person" tabindex="-1">sam-birch</a></div></div>
+          <div><a href="#branch" tabindex="-1">fix/clock-offset</a></div>
+          <button tabindex="-1" aria-haspopup="true" aria-label="More actions for run 40">…</button>
+        </li>
+        <li id="row-3" tabindex="-1">
+          <div><h4><a id="run-3" href="#run" tabindex="-1">Build and publish → live</a></h4>
+            <div class="meta">Run 39: started by <a href="#person" tabindex="-1">robin-oak</a></div></div>
+          <div><a href="#branch" tabindex="-1">main</a></div>
+          <button tabindex="-1" aria-haspopup="true" aria-label="More actions for run 39">…</button>
+        </li>
+      </ul>
+    </div>
+    <div id="page" hidden>
+      <h2 id="page-title"></h2>
+      <button id="page-action"></button>
+    </div>
+  </main>
+  <script>
+    const list = document.getElementById('list');
+    // The list's one tab stop moves to the row a link in it got focus in,
+    // and so does focus.
+    list.addEventListener('focusin', (e) => {
+      const row = e.target.closest('li');
+      if (!row || e.target === row || e.target.tagName !== 'A') return;
+      list.querySelectorAll('[tabindex="0"]').forEach((n) => n.setAttribute('tabindex', '-1'));
+      row.setAttribute('tabindex', '0');
+      row.focus();
+    });
+    // A link opens its page, which focuses its one button: the run's page
+    // for a run, a person's page for an author.
+    list.addEventListener('click', (e) => {
+      const a = e.target.closest('a');
+      if (!a) return;
+      e.preventDefault();
+      const what = a.getAttribute('href') === '#run' ? 'run' : a.getAttribute('href') === '#person' ? 'person' : 'branch';
+      document.getElementById('list-view').hidden = true;
+      const page = document.getElementById('page');
+      page.hidden = false;
+      document.getElementById('page-title').textContent = a.textContent;
+      const action = document.getElementById('page-action');
+      action.id = what === 'run' ? 'rerun' : what === 'person' ? 'follow' : 'compare';
+      action.textContent = what === 'run' ? 'Re-run' : what === 'person' ? 'Follow' : 'Compare';
+      action.focus();
+    });
+  </script>
+</body></html>

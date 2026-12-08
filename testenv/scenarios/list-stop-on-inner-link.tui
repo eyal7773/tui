@@ -1,0 +1,8 @@
+# A list of runs that keeps one tab stop for all its rows, which the page left on the author's link inside the first row: every row and every run's own link holds -1, and a link in a row hands focus to the row. Only the author's link was reached, the ring went round the row, and Enter opened the author's page. The runs' links are reached now, and Enter on the row opens the run.
+pages/list-stop-on-inner-link.html
+start:css=#refresh
+key:ArrowDown
+expect:css=#row-1
+key:Enter
+wait:300
+expect:css=#rerun

@@ -4324,9 +4324,7 @@ class SpatialEngine {
             // the row with the ring has 0 and the others -1. On GitHub's
             // workflow runs every link below the first row was dropped,
             // and ArrowDown left the list for the sidebar.
-            if (ati === '-1' && ancestor.parentElement &&
-                Array.from(ancestor.parentElement.children).some(s =>
-                    s !== ancestor && s.tagName === ancestor.tagName && s.getAttribute('tabindex') === '0')) {
+            if (ati === '-1' && this.rowOfRovingList(ancestor)) {
                 return true;
             }
             const role = ancestor.getAttribute('role');
@@ -4353,6 +4351,25 @@ class SpatialEngine {
         }
 
         return false;
+    }
+
+    /**
+     * Whether row, which holds -1, is one of a list's rows that share one
+     * tab stop: the 0 is on another row, or on something inside a row. The
+     * page may leave the stop on a link in a row: on GitHub's workflow runs
+     * it sat on a run's author, every row held -1, and so did every run's
+     * own link. Only the author was left to reach, and Enter on the row
+     * opened the author's page, not the run.
+     */
+    rowOfRovingList(row) {
+        const list = row.parentElement;
+        if (!list) return false;
+        const rows = Array.from(list.children).filter(s => s !== row && s.tagName === row.tagName);
+        if (!rows.length) return false;
+        if (rows.some(s => s.getAttribute('tabindex') === '0')) return true;
+        let stopRow = list.querySelector('[tabindex="0"]');
+        while (stopRow && stopRow.parentElement !== list) stopRow = stopRow.parentElement;
+        return !!stopRow && stopRow.tagName === row.tagName;
     }
 
     isInGridCell(el) {
