@@ -1,0 +1,84 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Popup trap under a modal dialog</title>
+<style>
+  body { font: 15px sans-serif; margin: 0; }
+  main { padding: 30px; }
+  #popup { position: fixed; left: 380px; top: 300px; width: 380px; background: #fff; border: 1px solid #ccc;
+           padding: 12px; z-index: 400; display: flex; flex-direction: column; gap: 10px; }
+  #popup [role=tablist] { display: flex; gap: 8px; }
+  #suggest { height: 40px; }
+  #blanket { position: fixed; inset: 0; background: rgba(9, 30, 66, .5); z-index: 500; }
+  #dialog { position: fixed; left: 200px; top: 40px; width: 800px; height: 600px; background: #fff;
+            z-index: 510; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; }
+  #dialog header { display: flex; gap: 10px; align-items: center; }
+  #dialog h2 { flex: 1; margin: 0; }
+  #dialog [role=tablist] { display: flex; gap: 16px; }
+  #dialog footer { margin-top: auto; display: flex; justify-content: flex-end; }
+</style></head>
+<body>
+  <!-- The page, with a popup a panel's button opened: it is not modal, and
+       it stays open under the dialog that opened after it. -->
+  <main>
+    <h1>Garden planner</h1>
+    <p>Beds, seeds and when to sow them.</p>
+    <button id="add-child">Add a bed</button>
+  </main>
+  <div id="popup">
+    <div role="tablist">
+      <button role="tab" id="new-tab" aria-selected="true">New bed</button>
+      <button role="tab" id="pick-tab" aria-selected="false">Pick a bed</button>
+    </div>
+    <button id="suggest">Suggest beds</button>
+  </div>
+
+  <div id="blanket"></div>
+  <section id="dialog" role="dialog" aria-modal="true" aria-label="New bed">
+    <header>
+      <h2>New bed</h2>
+      <button id="close" aria-label="Close">&times;</button>
+    </header>
+    <label>Name <input id="name" value="Herb corner"></label>
+    <div><button id="status">Status: Planned</button></div>
+    <div role="tablist">
+      <button role="tab" id="tab-general" aria-selected="true">General</button>
+      <button role="tab" id="tab-soil" aria-selected="false">Soil</button>
+      <button role="tab" id="tab-water" aria-selected="false">Watering</button>
+    </div>
+    <div><button id="attach">Add a photo</button></div>
+    <div><button id="gardener">Gardener: anyone</button></div>
+    <footer><button id="create">Create</button></footer>
+  </section>
+
+  <script>
+    // The popup's focus trap, as an old focus-trap does it: focus anywhere
+    // outside the popup is blurred at once, so it lands on nothing. A press
+    // of the mouse outside the popup lets the trap go, and so does Escape.
+    const popup = document.getElementById('popup');
+    const onFocus = (e) => {
+      if (popup.contains(e.target)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (typeof e.target.blur === 'function') e.target.blur();
+    };
+    const onPress = (e) => { if (!popup.contains(e.target)) release(); };
+    const onKey = (e) => { if (e.key === 'Escape') release(); };
+    function release() {
+      document.removeEventListener('focus', onFocus, true);
+      document.removeEventListener('mousedown', onPress, true);
+      document.removeEventListener('keydown', onKey, true);
+      document.body.dataset.trap = 'released';
+    }
+    document.addEventListener('focus', onFocus, true);
+    document.addEventListener('mousedown', onPress, true);
+    document.addEventListener('keydown', onKey, true);
+    document.body.dataset.trap = 'on';
+    document.getElementById('suggest').focus();
+
+    // A press on the dialog's backdrop would close it: the press that lets
+    // the trap go must be made inside the dialog.
+    document.getElementById('blanket').addEventListener('mousedown', () => {
+      document.getElementById('dialog').remove();
+      document.getElementById('blanket').remove();
+    });
+  </script>
+</body></html>

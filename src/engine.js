@@ -76,6 +76,7 @@ class SpatialEngine {
         this.observer = null;
         this.focusMonitorInterval = null;
         this.failedFocusElements = new Set(); // Elements that refused focus during this key press
+        this.pressedIntoDialog = false; // Pressed inside a dialog this key press (see pressIntoDialog)
         this.focusLocks = null; // Parts of the page a modal dialog keeps focus out of (see learnFocusLock)
         this.steppedTo = null; // Where the last arrow step landed, as opposed to focus the page placed
         this.leavingBar = null; // The bottom bar a step down is leaving (see belowBottomBar)
@@ -2268,6 +2269,7 @@ class SpatialEngine {
         // button refuses while it is disabled, and a form's Deploy button,
         // disabled for a moment, was never reached again once enabled.
         this.failedFocusElements.clear();
+        this.pressedIntoDialog = false;
 
         try {
             this.stepUntilFocused(key, mode, firstPress);
@@ -3159,6 +3161,47 @@ class SpatialEngine {
             if (this.composedContains(branch, el)) return true;
         }
         return false;
+    }
+
+    /**
+     * A popup left open outside a modal dialog can keep focus with a trap of
+     * its own, which blurs whatever else takes it. On Jira a panel's popup
+     * stayed open under the Create dialog: every target in the dialog was
+     * blurred the moment it got focus, and the ring never got in. A mouse
+     * user gets in by pressing inside the dialog, and such a trap takes that
+     * as a press outside it and lets go. So the ring presses too, once a key
+     * press, when what refused is in the dialog and the ring is not. Down
+     * and up, never a click; on the element around the target, not the
+     * target, which a press may set off, and not the dialog's own box,
+     * which may be its backdrop, closed by a press on it.
+     */
+    pressIntoDialog(el) {
+        if (this.pressedIntoDialog) return false;
+        let dialog;
+        try {
+            dialog = this.composedClosest(el, MODAL_DIALOG);
+        } catch (e) {
+            dialog = this.composedClosest(el, '[aria-modal="true"]'); // :modal unsupported
+        }
+        if (!dialog) return false;
+        const from = this.lastActiveElement;
+        if (from && from.isConnected && this.composedContains(dialog, from)) return false;
+        const spot = this.composedParent(el);
+        if (!spot || spot === dialog || !this.composedContains(dialog, spot)) return false;
+        this.pressedIntoDialog = true;
+        const r = spot.getBoundingClientRect();
+        const options = {
+            view: window, bubbles: true, cancelable: true, composed: true,
+            buttons: 1, detail: 1, pointerType: 'mouse',
+            clientX: r.left + r.width / 2, clientY: r.top + r.height / 2
+        };
+        LOG.event('press-into-dialog', { dialog: LOG.describe(dialog), on: LOG.describe(spot) });
+        spot.dispatchEvent(new PointerEvent('pointerdown', options));
+        spot.dispatchEvent(new MouseEvent('mousedown', options));
+        const up = { ...options, buttons: 0 };
+        spot.dispatchEvent(new PointerEvent('pointerup', up));
+        spot.dispatchEvent(new MouseEvent('mouseup', up));
+        return true;
     }
 
     /** parentElement, stepping from a shadow root's top out to its host. */
@@ -4396,6 +4439,7 @@ class SpatialEngine {
                 // CRITICAL FIX: Verify wrapper focus success
                 // If focus didn't move to parent (or inside it), it means parent refused focus.
                 if (this.deepActiveElement() !== parent && !parent.contains(this.deepActiveElement())) {
+                    if (this.pressIntoDialog(el)) return this.focusElement(el, attempt);
                     this.failedFocusElements.add(el);
                     LOG.event('focus', { result: 'wrapper-refused', el: LOG.describe(el) });
                     return false; // Failed
@@ -4475,6 +4519,7 @@ class SpatialEngine {
             // or fell back to the page itself, which is no place for the ring
             if (actualFocus === this.lastActiveElement || !actualFocus ||
                 actualFocus === document.body || actualFocus === document.documentElement) {
+                if (this.pressIntoDialog(el)) return this.focusElement(el, attempt);
                 this.failedFocusElements.add(el);
                 LOG.event('focus', { result: 'refused', el: LOG.describe(el) });
                 return false; // Failed

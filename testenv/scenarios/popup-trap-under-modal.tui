@@ -1,0 +1,9 @@
+# A popup a panel opened is left open under a modal dialog, with a focus trap that blurs whatever takes focus outside it until a mouse press lands outside it. Every target in the dialog was blurred the moment it got focus, and the ring stayed on the popup's button. The first arrow now presses inside the dialog, as a mouse user would to get in, which lets the trap go without closing the dialog, and the arrows step through the dialog.
+pages/popup-trap-under-modal.html
+start:css=#suggest
+key:ArrowUp
+expect:css=#tab-water
+key:ArrowLeft
+expect:css=#tab-soil
+key:ArrowDown
+expect:css=#attach
