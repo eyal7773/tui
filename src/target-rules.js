@@ -183,6 +183,33 @@
     return kids.find((kid) => roleOf(kid) !== 'group') || item;
   }
 
+  // Items the mouse picks from a menu or a list that takes no focus at all.
+  const MENU_ITEM_ROLES = new Set(['menuitem', 'menuitemradio', 'menuitemcheckbox', 'option']);
+  const CONTROL_TAGS = new Set(['A', 'BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'LABEL', 'SUMMARY']);
+
+  /**
+   * Is this an item of a menu in which nothing takes focus, neither the items
+   * nor the menu? Gmail's Select menu is one: focus stays on the button that
+   * opened it, and the arrows passed the open menu for the messages behind
+   * it. Not an item with a control in or around it, which is the stop
+   * already, nor one that holds further items.
+   */
+  function isUnfocusedMenuItem(item) {
+    if (!MENU_ITEM_ROLES.has(roleOf(item)) || hasTabindex(item)) return false;
+    const isStop = (node) => CONTROL_TAGS.has(tagOf(node)) || hasTabindex(node) || ITEM_ROLES.has(roleOf(node));
+
+    let ancestor = item.parentElement;
+    for (let depth = 0; ancestor && depth < MAX_ITEM_DEPTH; depth++) {
+      const role = roleOf(ancestor);
+      if (role === 'menu' || role === 'listbox') {
+        return !hasTabindex(ancestor) && !someDescendant(item, isStop);
+      }
+      if (isStop(ancestor) || (role && !ITEM_PASS_THROUGH_ROLES.has(role))) return false;
+      ancestor = ancestor.parentElement;
+    }
+    return false;
+  }
+
   // Hosts that serve display ads into iframes. Google's slots also name the
   // frame "google_ads_iframe_...", which covers them before src is set.
   const AD_FRAME_HOSTS = /(^|\.)(googlesyndication\.com|googleadservices\.com|doubleclick\.net|amazon-adsystem\.com|adnxs\.com|criteo\.com|pubmatic\.com|rubiconproject\.com|openx\.net|moatads\.com|adsafeprotected\.com)$/i;
@@ -258,6 +285,7 @@
     isWidgetItem: isWidgetItem,
     focusOwner: focusOwner,
     ownedItemTarget: ownedItemTarget,
+    isUnfocusedMenuItem: isUnfocusedMenuItem,
     isAdFrame: isAdFrame,
     OWNED_ITEM_SELECTOR: Array.from(ITEM_ROLES)
       .map((role) => '[role="' + role + '"]:not([tabindex])').join(', ')

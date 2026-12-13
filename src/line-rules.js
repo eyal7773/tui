@@ -200,6 +200,39 @@
     return cross > Math.max(ahead * SIDEWAYS_STEEPNESS, rowHeight);
   }
 
+  /**
+   * Does `rect` sit alone on a row that the step between `upper` and `lower`
+   * passes over, with no other way to it? On GitHub's new pull request form
+   * the description box runs the width of the form. Under it on the left are
+   * its two small buttons, and on the next row, at the right, "Create pull
+   * request". ArrowDown from the box went to the small buttons, and from them
+   * past the button that sends the form to a link below it; ArrowUp from the
+   * link went back the same way.
+   *
+   * Such a row is the very next one under `upper`, and both hang under one
+   * wide box: the nearest thing above `rect` in its own column reaches over
+   * `upper` too, so a step down from it always meets `upper` first. In
+   * columns of cards the nearest thing above is the column's own last card.
+   *
+   * @param {object[]} others every rectangle on the page that can be stepped to
+   */
+  function isPassedOver(rect, upper, lower, others) {
+    if (!rect || !upper || !lower) return false;
+    if (rect.top < upper.bottom || rect.bottom > lower.top) return false;
+    const rowHeight = Math.max(upper.bottom - upper.top, rect.bottom - rect.top);
+    if (rect.top - upper.bottom > rowHeight) return false;
+    if (sameLine(upper, rect, VERTICAL)) return false;
+
+    let above = null;
+    for (const other of others) {
+      if (!other || other === rect || other.bottom > rect.top || !sameLine(other, rect, VERTICAL)) continue;
+      if (!above || other.bottom > above.bottom) above = other;
+    }
+    if (!above || above.bottom > upper.top + FORWARD_SLACK) return false;
+    const spans = (r) => above.left <= r.left + FORWARD_SLACK && above.right >= r.right - FORWARD_SLACK;
+    return spans(upper) && spans(rect);
+  }
+
   /** True when `rect` qualifies as a target for a Home/End jump. */
   function isLineCandidate(current, rect, direction) {
     const axis = axisOf(direction);
@@ -244,6 +277,7 @@
     crossGap,
     stepScore,
     strays,
+    isPassedOver,
     reach,
     HORIZONTAL,
     VERTICAL,

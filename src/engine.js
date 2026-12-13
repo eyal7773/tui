@@ -78,6 +78,7 @@ class SpatialEngine {
         this.failedFocusElements = new Set(); // Elements that refused focus during this key press
         this.pressedIntoDialog = false; // Pressed inside a dialog this key press (see pressIntoDialog)
         this.focusLocks = null; // Parts of the page a modal dialog keeps focus out of (see learnFocusLock)
+        this.held = null; // The menu item in the ring while its button keeps focus (see heldItem)
         this.steppedTo = null; // Where the last arrow step landed, as opposed to focus the page placed
         this.leavingBar = null; // The bottom bar a step down is leaving (see belowBottomBar)
         this.leftBar = null; // The bottom bar the ring stepped down out of, passed by after
@@ -570,7 +571,7 @@ class SpatialEngine {
         // arrows did nothing after it. Taking the keyboard back still works
         // from anywhere.
         if (!this.isSuspended) {
-            const at = active && active !== document.body ? active : this.lastActiveElement;
+            const at = this.heldItem() || (active && active !== document.body ? active : this.lastActiveElement);
             if (at && at.isConnected && this.inPagePopup(at)) return false;
         }
         return true;
@@ -1153,6 +1154,8 @@ class SpatialEngine {
                     this.updateCaret();
                     return;
                 }
+                // A menu that closed gives the ring back to its button.
+                this.heldItem();
                 // Only update visual position if we are in "Active Mode" and have a target
                 // that is still on the page (a removed one would put the ring at 0,0).
                 if (this.isActiveMode && this.lastActiveElement && this.lastActiveElement.isConnected) {
@@ -1368,7 +1371,9 @@ class SpatialEngine {
             // Simple .click() often fails on div/span elements acting as buttons.
             e.preventDefault();
             e.stopImmediatePropagation();
-            if (active) {
+            // What the ring is on, when focus stayed on its menu's button.
+            const pressed = this.heldItem() || active;
+            if (pressed) {
                 // Enter twice on the same element is a double-click, which is
                 // how a file opens in Drive; one click only selects it. The
                 // first press has already clicked, so the second completes
@@ -1376,17 +1381,17 @@ class SpatialEngine {
                 const rules = window.TuiClickRules;
                 const last = this.lastEnter;
                 const now = Date.now();
-                const second = !!rules && !e.repeat && !!last && last.el === active &&
+                const second = !!rules && !e.repeat && !!last && last.el === pressed &&
                     now - last.at <= rules.DOUBLE_ENTER_MS;
-                this.lastEnter = second ? null : { el: active, at: now };
-                LOG.event('enter', { on: LOG.describe(active), second: second, afterMs: last ? now - last.at : undefined });
+                this.lastEnter = second ? null : { el: pressed, at: now };
+                LOG.event('enter', { on: LOG.describe(pressed), second: second, afterMs: last ? now - last.at : undefined });
                 if (second) {
-                    this.simulateClick(active, 2);
+                    this.simulateClick(pressed, 2);
                 } else {
                     // Watching from before the click: the page's handler runs
                     // inside it, and a dialog it opens is already there after.
-                    this.watchClickEffect(active);
-                    this.simulateClick(active);
+                    this.watchClickEffect(pressed);
+                    this.simulateClick(pressed);
                 }
                 this.safeSendMessage({ type: 'METRIC_EVENT', payload: { action: 'ENTER', key: 'Enter' } });
             }
@@ -1415,7 +1420,13 @@ class SpatialEngine {
     simulateClick(el, clickCount = 1) {
         const { target, intended } = this.clickTargetOf(el);
 
+        // At the middle of the element, where a mouse would press. Gmail's
+        // menus drop a press on an item at the very point the menu was opened
+        // from, and with every press at 0,0 the first one did nothing.
+        const box = target.getBoundingClientRect();
         const options = {
+            clientX: box.left + box.width / 2,
+            clientY: box.top + box.height / 2,
             view: window,
             bubbles: true,
             cancelable: true,
@@ -2195,7 +2206,8 @@ class SpatialEngine {
             // Check if focus has moved to a new meaningful element
             // A label that stands in for its own tiny control (see the label
             // redirect in focusElement) is where the ring belongs.
-            const standIn = this.lastActiveElement && this.lastActiveElement.control === active;
+            // So is a menu's item while the menu's button has focus.
+            const standIn = !!this.heldItem() || (this.lastActiveElement && this.lastActiveElement.control === active);
             if (active && active !== this.lastActiveElement && active !== document.body && !standIn) {
                 // Ignore large layout wrappers that just confuse the user (e.g. WhatsApp Web background)
                 if (this.isLayoutWrapper(active)) {
@@ -2305,6 +2317,7 @@ class SpatialEngine {
             this.refreshCandidates();
 
             // 2. Current Position - PREFER internal tracking
+            this.heldItem();   // back to its button, if its menu closed
             let current = this.lastActiveElement;
             if (!current || !current.isConnected) {
                 current = this.deepActiveElement();
@@ -3429,9 +3442,12 @@ class SpatialEngine {
         if (targetRules) {
             const known = new Set(all);
             scopes.flatMap(scope => Array.from(scope.querySelectorAll(targetRules.OWNED_ITEM_SELECTOR))).forEach(item => {
-                const target = targetRules.ownedItemTarget(item);
+                // Or of a menu that takes no focus at all.
+                const unfocused = targetRules.isUnfocusedMenuItem(item);
+                const target = unfocused ? item : targetRules.ownedItemTarget(item);
                 if (!target || known.has(target)) return;
                 target._tui_owned_item = true;
+                if (unfocused) target._tui_menu_item = true;
                 known.add(target);
                 all.push(target);
             });
@@ -4049,7 +4065,29 @@ class SpatialEngine {
             if (s.clear === undefined) s.clear = !this.isBlocked(s.cand, s.rect, currentEl, cover);
             return s.clear;
         };
-        const best = scored.find(s => s.score < Infinity && clear(s));
+        // Up and down keep to an open menu that takes no focus (see
+        // isUnfocusedMenuItem), from its button or from an item, to its end.
+        // Gmail's lies over the messages, and where a message began level
+        // with the next item, ArrowDown left the menu for the message.
+        const menu = mode !== 'extreme' && (key === 'ArrowDown' || key === 'ArrowUp') ? this.openMenuAt(currentEl) : null;
+        const inMenu = menu && scored.find(s => s.score < Infinity && menu.contains(s.cand) && clear(s));
+        let best = inMenu || scored.find(s => s.score < Infinity && clear(s));
+        // A button alone on the row the step would pass over (see isPassedOver).
+        // Not a link: in running text each line may hold one off to the side,
+        // and on MDN ArrowDown went from link to link across a paragraph
+        // rather than on to the example below it.
+        const isButton = (el) => el.matches('button, input[type="submit"], input[type="button"], [role="button"]');
+        if (best && !inMenu && mode !== 'extreme' && (key === 'ArrowDown' || key === 'ArrowUp') && window.TuiLineRules) {
+            const down = key === 'ArrowDown';
+            const upper = down ? currentRect : best.rect;
+            const lower = down ? best.rect : currentRect;
+            const between = scored.filter(s => s !== best && s.score < Infinity &&
+                s.rect.top >= upper.bottom && s.rect.bottom <= lower.top && isButton(s.cand));
+            if (between.length) {
+                const rects = this.candidates.map(c => this.rectOf(c));
+                best = between.find(s => window.TuiLineRules.isPassedOver(s.rect, upper, lower, rects) && clear(s)) || best;
+            }
+        }
         let bestCandidate = best ? best.cand : null;
 
         // A box taller than the window, with stops of its own, is entered
@@ -4404,6 +4442,48 @@ class SpatialEngine {
         return el.tagName === 'BUTTON' && !el.disabled && el.getAttribute('tabindex') !== '-1';
     }
 
+    /** Is el a button that opens a menu or a list, or one that is open now? */
+    opensPopup(el) {
+        if (!el || typeof el.getAttribute !== 'function') return false;
+        const popup = el.getAttribute('aria-haspopup');
+        return (!!popup && popup !== 'false') || el.getAttribute('aria-expanded') === 'true';
+    }
+
+    /**
+     * The menu item in the ring while focus is on the button that opened the
+     * menu (see focusElement), or null. Once the menu has closed, the ring
+     * goes back to the button, where focus still is.
+     */
+    heldItem() {
+        const held = this.held;
+        if (!held) return null;
+        if (this.lastActiveElement !== held.item || this.deepActiveElement() !== held.opener) {
+            this.held = null;
+            return null;
+        }
+        if (held.item.getClientRects().length && window.getComputedStyle(held.item).visibility !== 'hidden') return held.item;
+        this.held = null;
+        this.lastActiveElement = held.opener;
+        return null;
+    }
+
+    /**
+     * The open menu that takes no focus which el is an item of, or which lies
+     * against el, the button with focus that opened it. Null with none.
+     */
+    openMenuAt(el) {
+        if (!el || el.nodeType !== 1) return null;
+        const menuOf = (item) => item.closest('[role="menu"], [role="listbox"]');
+        if (el._tui_menu_item) return menuOf(el);
+        if (!this.opensPopup(el) || !window.TuiClickRules) return null;
+        const { rectGap, MENU_REACH_PX } = window.TuiClickRules;
+        const rect = this.rectOf(el);
+        for (const menu of new Set(this.candidates.filter(c => c._tui_menu_item).map(menuOf))) {
+            if (menu && rectGap(rect, menu.getBoundingClientRect()) <= MENU_REACH_PX) return menu;
+        }
+        return null;
+    }
+
     focusElement(el, attempt = 1) {
         // A label passes focus to its control. For a text box that put the
         // arrows inside it without Enter: on Booking.com ArrowDown reached
@@ -4475,6 +4555,19 @@ class SpatialEngine {
                 return true; // Success
             }
             // No parent to wrap it in: fall through to normal focus.
+        }
+
+        // An item of a menu that takes no focus, with focus on the button
+        // that opened it: the ring goes there and focus stays. Gmail closes
+        // its Select menu as soon as the button loses focus.
+        const opener = this.deepActiveElement();
+        if (el._tui_menu_item && this.opensPopup(opener)) {
+            this.held = { item: el, opener: opener };
+            this.lastActiveElement = el;
+            this.scrollToReveal(el);
+            this.highlight(el);
+            LOG.event('focus', { result: 'ring-only', el: LOG.describe(el), focused: LOG.describe(opener) });
+            return true;
         }
 
         // 3. Normal Focus

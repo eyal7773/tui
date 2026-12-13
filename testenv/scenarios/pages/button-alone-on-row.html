@@ -1,0 +1,34 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>A button alone on its row</title>
+<style>
+  body { font: 14px sans-serif; margin: 0; height: 900px; }
+  body > * { position: absolute; box-sizing: border-box; margin: 0; }
+  #body { left: 40px; top: 60px; width: 820px; height: 250px; }
+  #help { left: 40px; top: 320px; width: 168px; height: 28px; }
+  #files { left: 220px; top: 320px; width: 208px; height: 28px; }
+  #send { left: 676px; top: 365px; width: 153px; height: 32px; }
+  #rules { left: 376px; top: 413px; width: 161px; height: 17px; }
+  #words { left: 917px; top: 321px; width: 93px; height: 17px; }
+  #text { left: 40px; top: 500px; width: 820px; height: 120px; line-height: 30px; }
+  #text a { position: absolute; }
+  #next { left: 300px; top: 660px; width: 200px; height: 30px; }
+  #terms { left: 894px; top: 416px; width: 161px; height: 17px; }
+</style></head>
+<body>
+  <!-- A form: the text box runs its whole width, two small buttons sit under it on
+       the left, and the button that sends it is alone on the next row, at the right.
+       A link lies below in the middle, and more links in a column beside the form. -->
+  <textarea id="body"></textarea>
+  <button id="help">Formatting help</button>
+  <button id="files">Add files</button>
+  <button id="send">Send request</button>
+  <a id="rules" href="#r">Community rules</a>
+  <a id="words" href="#w">Keywords</a>
+  <a id="terms" href="#t">Terms</a>
+  <!-- Running text under a wide button: its links, each off to the side of the
+       last, are no such buttons, and ArrowDown goes on below the text. -->
+  <div id="text"><button id="wide" style="width: 820px; height: 30px">Show the whole text</button>
+    <a id="word1" href="#1" style="left: 300px; top: 40px">one term</a>
+    <a id="word2" href="#2" style="left: 620px; top: 75px">another</a></div>
+  <button id="next">Next</button>
+</body></html>

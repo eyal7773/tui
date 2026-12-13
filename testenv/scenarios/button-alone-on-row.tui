@@ -1,0 +1,21 @@
+# GitHub's new pull request form: "Create pull request" is alone on its row, right of the two small buttons under the description and above a link further down. ArrowDown from the small buttons went past it to the link, ArrowUp from the link went back past it, and no arrow reached it. A link off to the side in running text is not such a button, and ArrowDown goes on past it.
+pages/button-alone-on-row.html
+start:css=#help
+key:ArrowDown
+expect:css=#send
+start:css=#files
+key:ArrowDown
+expect:css=#send
+start:css=#rules
+key:ArrowUp
+expect:css=#send
+key:ArrowUp
+expect-ring:css=#body
+key:ArrowDown
+expect:css=#help
+start:css=#terms
+key:ArrowLeft
+expect:css=#rules
+start:css=#word1
+key:ArrowDown
+expect:css=#next

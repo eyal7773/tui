@@ -1,0 +1,29 @@
+# Gmail: the Select menu over the messages takes no focus, neither it nor its items: focus stays on its button, and the menu closes once the button loses it. The arrows passed the open menu for the messages behind it. The ring goes through the items while focus stays, Enter picks the one in the ring, and the ring is back on the button once the menu closes. Escape closes the menu and keeps the arrows.
+pages/menu-keeps-button-focus.html
+start:css=#compose
+key:ArrowDown
+expect:css=#pick
+key:Enter
+wait:700
+key:ArrowDown
+expect-ring:css=#all
+key:ArrowDown
+expect-ring:css=#none
+key:ArrowDown
+expect-ring:css=#read
+key:ArrowUp*2
+expect-ring:css=#all
+key:ArrowDown
+key:Enter
+wait:300
+eval:if (document.getElementById('out').textContent !== 'None') throw new Error('None was not picked')
+expect-ring:css=#pick
+key:Enter
+wait:700
+key:ArrowDown
+expect-ring:css=#all
+key:Escape
+wait:200
+expect-ring:css=#pick
+key:ArrowDown
+expect:css=#row1

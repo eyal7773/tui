@@ -1,0 +1,53 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>A menu whose button keeps focus</title>
+<style>
+  body { font: 14px sans-serif; margin: 20px; }
+  #compose { position: absolute; left: 20px; top: 10px; }
+  #pick { position: absolute; left: 20px; top: 50px; border: 1px solid #888; padding: 2px 8px; user-select: none; }
+  #menu { position: absolute; left: 20px; top: 76px; width: 160px; background: #fff; border: 1px solid #888; z-index: 7; }
+  #menu div[role] { height: 32px; line-height: 32px; padding: 0 20px; cursor: pointer; }
+  /* The second message begins level with the menu's third item. */
+  #rows { position: absolute; left: 10px; top: 101px; }
+  #rows div { height: 40px; box-sizing: border-box; border-bottom: 1px solid #ccc; width: 1200px; }
+  #out { position: absolute; left: 400px; top: 10px; }
+</style></head>
+<body>
+  <!-- A mail list's Select menu. Neither the menu nor its items take focus: it
+       stays on the button, and the menu closes when the button loses it. A press
+       on an item at the point the menu was opened from is dropped, as the tail of
+       the click that opened it. -->
+  <button id="compose">Compose</button>
+  <div id="rows">
+    <div id="row1" role="button" tabindex="0">First message</div>
+    <div id="row2" role="button" tabindex="0">Second message</div>
+    <div id="row3" role="button" tabindex="0">Third message</div>
+    <div id="row4" role="button" tabindex="0">Fourth message</div>
+  </div>
+  <div id="pick" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false">Select</div>
+  <div id="menu" role="menu" style="display: none"><div>
+    <div id="all" role="menuitem"><span>All</span></div>
+    <div id="none" role="menuitem"><span>None</span></div>
+    <div id="read" role="menuitem"><span>Read</span></div>
+  </div></div>
+  <p id="out">-</p>
+<script>
+  const pick = document.getElementById('pick'), menu = document.getElementById('menu');
+  let openedAt = null;
+  const isOpen = () => menu.style.display !== 'none';
+  const setOpen = (open, e) => {
+    menu.style.display = open ? '' : 'none';
+    pick.setAttribute('aria-expanded', String(open));
+    openedAt = open && e ? [e.clientX, e.clientY].join() : null;
+  };
+  pick.addEventListener('mousedown', (e) => setOpen(!isOpen(), e));
+  pick.addEventListener('blur', () => setOpen(false));
+  pick.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+  menu.addEventListener('mouseup', (e) => {
+    const from = openedAt;
+    openedAt = null;
+    if (from === [e.clientX, e.clientY].join()) return;
+    document.getElementById('out').textContent = e.target.textContent.trim();
+    setOpen(false);
+  });
+</script>
+</body></html>

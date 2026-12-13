@@ -12,7 +12,7 @@ const { test } = require('node:test');
 require('../src/line-rules.js');
 const {
   axisOf, directionFor, sameLine, isForward, isLineCandidate, findLineExtreme,
-  crossGap, stepScore, strays,
+  crossGap, stepScore, strays, isPassedOver,
   HORIZONTAL, VERTICAL, MIN_OVERLAP_RATIO
 } = globalThis.TuiLineRules;
 
@@ -346,4 +346,28 @@ test('a neighbour that has not got ahead is beside, not below', () => {
 test('touching counts as ahead, so edge-to-edge grids still step diagonally', () => {
   assert.equal(strays(r(100, 0, 100, 50), r(0, 50, 100, 50), 'ArrowDown'), false);
   assert.equal(strays(r(0, 0, 100, 50), r(100, 50, 100, 50), 'ArrowRight'), false);
+});
+
+/* ── a button alone on the row a step passes over ───────────────────────── */
+
+// GitHub's new pull request form.
+const box = r(517, 426, 820, 250);
+const small = r(696, 685, 208, 28);
+const send = r(1152, 730, 153, 32);
+const below = r(852, 778, 161, 17);
+
+test('a button alone on the row between the two ends of a step is passed over', () => {
+  assert.equal(isPassedOver(send, small, below, [box, small, send, below]), true);
+});
+
+test('it is not when its own column has something nearer above it', () => {
+  const card = r(1152, 690, 153, 30);
+  assert.equal(isPassedOver(send, small, below, [box, small, card, send, below]), false);
+});
+
+test('nor when the box above does not reach over both, or the row is far below', () => {
+  const half = r(1100, 426, 237, 250);
+  assert.equal(isPassedOver(send, small, below, [half, small, send, below]), false);
+  const far = r(1152, 790, 153, 32);
+  assert.equal(isPassedOver(far, small, r(852, 840, 161, 17), [box, small, far]), false);
 });

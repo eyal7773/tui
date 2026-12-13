@@ -12,7 +12,7 @@ const { test } = require('node:test');
 
 require('../src/target-rules.js');
 const {
-  isCustomElement, isGenericTag, isGridRow, hasInteractiveRole, focusOwner, ownedItemTarget,
+  isCustomElement, isGenericTag, isGridRow, hasInteractiveRole, focusOwner, ownedItemTarget, isUnfocusedMenuItem,
   isWidgetItem
 } = globalThis.TuiTargetRules;
 
@@ -258,4 +258,28 @@ test('a helper inside a plain wrapper with tabindex -1 is no widget item', () =>
   const inDialog = el('div', { tabindex: '-1' });
   el('div', { role: 'dialog', tabindex: '-1' }, [inDialog]);
   assert.equal(isWidgetItem(inDialog), false);
+});
+
+test('an item of a menu in which nothing takes focus is a target', () => {
+  const all = el('div', { role: 'menuitem' }, [el('div')]);
+  el('div', { role: 'menu' }, [el('div', {}, [all])]);
+  assert.equal(isUnfocusedMenuItem(all), true);
+});
+
+test('a menu item that focus or a control already reaches is left alone', () => {
+  const owned = el('div', { role: 'option' });
+  el('div', { role: 'listbox', tabindex: '0' }, [owned]);
+  assert.equal(isUnfocusedMenuItem(owned), false);
+
+  const link = el('li', { role: 'menuitem' }, [el('a', { href: '#' })]);
+  el('ul', { role: 'menu' }, [link]);
+  assert.equal(isUnfocusedMenuItem(link), false);
+
+  const holder = el('li', { role: 'menuitem' }, [el('ul', { role: 'menu' }, [el('li', { role: 'menuitem' })])]);
+  el('ul', { role: 'menu' }, [holder]);
+  assert.equal(isUnfocusedMenuItem(holder), false);
+
+  const stray = el('div', { role: 'menuitem' });
+  el('div', { role: 'dialog' }, [stray]);
+  assert.equal(isUnfocusedMenuItem(stray), false);
 });
