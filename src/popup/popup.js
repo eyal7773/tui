@@ -19,6 +19,11 @@ document.addEventListener('DOMContentLoaded', () => {
         chrome.tabs.create({ url: chrome.runtime.getURL('stats/stats.html') });
     });
 
+    // The lesson that opened on install (see LEARN_URL in background.js).
+    document.getElementById('open-lesson-btn').addEventListener('click', () => {
+        chrome.tabs.create({ url: 'https://eyal7773.github.io/tui/learn/' });
+    });
+
     // Admin Mode Easter Egg
     const versionEl = document.getElementById('app-version');
     let versionClickCount = 0;

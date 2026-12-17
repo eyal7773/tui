@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TUI Navigator — ⏱ 1′</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="../icon.png">
+  <!--
+    The first page after installing. It teaches with the extension itself and
+    no words, so it needs no translation: a key on the keyboard below pulses,
+    a dashed outline marks where the ring should go, and the step is done when
+    the ring gets there. Keys are watched from the window's capture phase,
+    which runs before the extension takes them, so pressing any key lights
+    its cap. A step is done by what happened (focus, a click, the extension's
+    menu shown), never by which key was pressed.
+  -->
+  <style>
+    :root {
+      --paper: #eaece9;
+      --panel: #f6f7f5;
+      --ink: #17181a;
+      --ink-dim: #5a635c;
+      --rule: #c9cec9;
+      --ring: #00a63f;
+      --ring-wash: rgba(0, 166, 63, 0.12);
+      --gold: #e0a100;
+      --amber: #d9822b;
+      --mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Mono", Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--mono);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+      padding: 28px 16px 40px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 15px;
+      color: var(--ink-dim);
+    }
+
+    header img { width: 28px; height: 28px; }
+
+    .clock {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border: 1px solid var(--rule);
+      border-radius: 999px;
+      background: var(--panel);
+      color: var(--ink);
+      font-size: 14px;
+    }
+
+    .clock svg { width: 16px; height: 16px; }
+
+    /* ── the practice window ───────────────────────────────────── */
+
+    .app {
+      width: min(560px, 100%);
+      background: var(--panel);
+      border: 1px solid var(--rule);
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
+      overflow: hidden;
+    }
+
+    .bar {
+      display: flex;
+      gap: 6px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .bar i {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--rule);
+    }
+
+    .rows { padding: 10px; display: grid; gap: 8px; }
+
+    .row { display: flex; gap: 8px; align-items: stretch; }
+
+    .row button {
+      font: inherit;
+      color: inherit;
+      background: #fff;
+      border: 1px solid var(--rule);
+      border-radius: 8px;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .item {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      text-align: left;
+    }
+
+    .avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      flex: none;
+    }
+
+    .lines { flex: 1; display: grid; gap: 7px; }
+
+    .lines b, .lines span {
+      display: block;
+      height: 8px;
+      border-radius: 4px;
+      background: #d5d9d5;
+    }
+
+    .lines b { background: #b9bfba; }
+
+    .star {
+      width: 52px;
+      display: grid;
+      place-items: center;
+    }
+
+    .star svg { width: 22px; height: 22px; }
+    .star path { fill: none; stroke: #9aa29c; stroke-width: 1.6; stroke-linejoin: round; }
+    .star.on path { fill: var(--gold); stroke: var(--gold); }
+    .star.on svg { animation: pop 0.45s ease-out; }
+
+    @keyframes pop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.5) rotate(-12deg); }
+      100% { transform: scale(1); }
+    }
+
+    /* Where the ring should go: a dashed outline that breathes. */
+    .target::after {
+      content: "";
+      position: absolute;
+      inset: -7px;
+      border: 2px dashed var(--ring);
+      border-radius: 12px;
+      pointer-events: none;
+      animation: breathe 1.4s ease-in-out infinite;
+    }
+
+    @keyframes breathe {
+      0%, 100% { opacity: 0.35; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.015); }
+    }
+
+    /* ── the keyboard ──────────────────────────────────────────── */
+
+    .keys {
+      display: grid;
+      grid-template-columns: repeat(7, 52px);
+      grid-template-rows: 52px 52px 52px;
+      gap: 8px;
+      grid-template-areas:
+        "esc f10 .   .  .  .   ."
+        ".   .   .   up .  .   ."
+        ".   .   lf  dn rt .   enter";
+    }
+
+    .key {
+      position: relative;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--rule);
+      border-bottom-width: 4px;
+      border-radius: 9px;
+      background: var(--panel);
+      color: var(--ink-dim);
+      font-size: 15px;
+      user-select: none;
+      transition: transform 0.08s, border-color 0.2s, background 0.2s, color 0.2s;
+    }
+
+    .key.arrow { font: 600 24px/1 system-ui, "Segoe UI", Arial, sans-serif; }
+
+    .key[data-key="Escape"] { grid-area: esc; }
+    .key[data-key="F10"] { grid-area: f10; }
+    .key[data-key="ArrowUp"] { grid-area: up; }
+    .key[data-key="ArrowLeft"] { grid-area: lf; }
+    .key[data-key="ArrowDown"] { grid-area: dn; }
+    .key[data-key="ArrowRight"] { grid-area: rt; }
+    .key[data-key="Enter"] { grid-area: enter; font-size: 13px; }
+
+    .key.down {
+      transform: translateY(3px);
+      border-bottom-width: 1px;
+    }
+
+    /* The key to press now. */
+    .key.now {
+      color: #fff;
+      background: var(--ring);
+      border-color: #007a2e;
+      animation: nudge 1.2s ease-in-out infinite;
+    }
+
+    @keyframes nudge {
+      0%, 60%, 100% { transform: translateY(0); box-shadow: 0 0 0 0 rgba(0, 166, 63, 0.45); }
+      70% { transform: translateY(3px); }
+      80% { transform: translateY(0); box-shadow: 0 0 0 10px rgba(0, 166, 63, 0); }
+    }
+
+    /* A key already learned. */
+    .key.ok {
+      color: var(--ring);
+      border-color: var(--ring);
+      background: var(--ring-wash);
+    }
+
+    .key.ok::after {
+      content: "";
+      position: absolute;
+      top: -9px;
+      right: -9px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--ring);
+      color: #fff;
+      /* A tick drawn with borders, since a font's ✓ varies. */
+      background-image: linear-gradient(var(--ring), var(--ring));
+    }
+
+    .key.ok::before {
+      content: "";
+      position: absolute;
+      top: -4px;
+      right: -3px;
+      width: 4px;
+      height: 8px;
+      border: solid #fff;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+      z-index: 1;
+    }
+
+    /* The keys went to the page (Esc handed them over): Esc takes them back. */
+    .key.hint {
+      color: #fff;
+      background: var(--amber);
+      border-color: #a85f17;
+      animation: nudge 1.2s ease-in-out infinite;
+    }
+
+    /* ── progress and the end ──────────────────────────────────── */
+
+    .dots { display: flex; gap: 8px; }
+
+    .dots i {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--rule);
+      transition: background 0.3s, transform 0.3s;
+    }
+
+    .dots i.ok { background: var(--ring); }
+    .dots i.now { background: var(--ink-dim); transform: scale(1.3); }
+
+    .done {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+    }
+
+    body.finished .done { display: flex; }
+    body.finished .dots { display: none; }
+
+    .badge {
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      border: 4px solid var(--ring);
+      color: var(--ring);
+      display: grid;
+      place-items: center;
+      font-size: 40px;
+      animation: land 0.6s cubic-bezier(.2, 1.6, .4, 1);
+    }
+
+    @keyframes land {
+      from { transform: scale(0.3); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .time { font-size: 15px; color: var(--ink-dim); display: flex; align-items: center; gap: 6px; }
+    .time svg { width: 16px; height: 16px; }
+
+    .after { display: flex; gap: 12px; }
+
+    .after a, .after button {
+      font: inherit;
+      font-size: 22px;
+      width: 64px;
+      height: 52px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--rule);
+      border-radius: 10px;
+      background: var(--panel);
+      color: var(--ink);
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .after svg { width: 24px; height: 24px; }
+
+    /* Opened without the extension: the one thing to do is get it. */
+    .missing {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      border: 2px solid var(--amber);
+      border-radius: 10px;
+      background: var(--panel);
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 15px;
+    }
+
+    body.no-extension .missing { display: inline-flex; }
+    .missing img { width: 24px; height: 24px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::after { animation: none !important; transition: none !important; }
+      .target::after { opacity: 1; }
+    }
+  </style>
+</head>
+
+<body>
+  <header aria-label="TUI Navigator — learn the keys in about a minute">
+    <img src="../icon.png" alt="">
+    <span>TUI Navigator</span>
+    <span class="clock" aria-hidden="true">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="8" cy="9" r="5.5" />
+        <path d="M8 9V6.2M6.5 1.8h3M12.4 4.4l1-1" stroke-linecap="round" />
+      </svg>
+      1′
+    </span>
+  </header>
+
+  <a class="missing" href="https://chromewebstore.google.com/detail/tui-navigator/oomkmmphonadmacagkoadcemembddpno">
+    <img src="../icon.png" alt=""> Chrome Web Store ↗
+  </a>
+
+  <div class="app" role="group" aria-label="Practice">
+    <div class="bar" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="rows">
+      <div class="row">
+        <button class="item" id="item1" type="button" aria-label="Row 1">
+          <span class="avatar" style="background:#9cc9e8"></span>
+          <span class="lines"><b style="width:55%"></b><span style="width:85%"></span></span>
+        </button>
+        <button class="star" id="star1" type="button" aria-label="Star row 1"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" /></svg></button>
+      </div>
+      <div class="row">
+        <button class="item" id="item2" type="button" aria-label="Row 2">
+          <span class="avatar" style="background:#f2b8a2"></span>
+          <span class="lines"><b style="width:40%"></b><span style="width:70%"></span></span>
+        </button>
+        <button class="star" id="star2" type="button" aria-label="Star row 2"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" /></svg></button>
+      </div>
+      <div class="row">
+        <button class="item" id="item3" type="button" aria-label="Row 3">
+          <span class="avatar" style="background:#b7d9a8"></span>
+          <span class="lines"><b style="width:62%"></b><span style="width:78%"></span></span>
+        </button>
+        <button class="star" id="star3" type="button" aria-label="Star row 3"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" /></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="keys" aria-hidden="true">
+    <div class="key" data-key="Escape">Esc</div>
+    <div class="key" data-key="F10">F10</div>
+    <div class="key arrow" data-key="ArrowUp">↑</div>
+    <div class="key arrow" data-key="ArrowLeft">←</div>
+    <div class="key arrow" data-key="ArrowDown">↓</div>
+    <div class="key arrow" data-key="ArrowRight">→</div>
+    <div class="key" data-key="Enter">Enter</div>
+  </div>
+
+  <div class="dots" aria-hidden="true"></div>
+
+  <div class="done">
+    <div class="badge" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+    </div>
+    <div class="time" aria-hidden="true">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="8" cy="9" r="5.5" />
+        <path d="M8 9V6.2M6.5 1.8h3M12.4 4.4l1-1" stroke-linecap="round" />
+      </svg>
+      <span id="elapsed"></span>
+    </div>
+    <div class="after">
+      <button type="button" id="again" aria-label="Again">↻</button>
+      <a id="real" href="https://www.wikipedia.org/" aria-label="Try it on Wikipedia">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z" />
+        </svg>
+      </a>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      var menuShown = function () {
+        var m = $('tui-menu-container');
+        return !!m && m.classList.contains('tui-menu-visible');
+      };
+
+      // Each step: the key that does it, where the ring should be, and what
+      // tells that it happened. A step is done by its outcome, so a user who
+      // gets there another way is not held back.
+      var steps = [
+        { key: 'ArrowDown', target: 'item3', done: function (ev) { return ev.type === 'focus' && ev.el === $('item3'); } },
+        { key: 'ArrowRight', target: 'star3', done: function (ev) { return ev.type === 'focus' && ev.el === $('star3'); } },
+        { key: 'Enter', target: 'star3', done: function (ev) { return ev.type === 'click' && ev.el === $('star3'); } },
+        { key: 'F10', done: function (ev) { return ev.type === 'menu' && menuShown(); } },
+        { key: 'Escape', done: function (ev) { return ev.type === 'menu' && !menuShown(); } }
+      ];
+
+      var at = 0;
+      var startedAt = 0;
+      var dots = document.querySelector('.dots');
+      steps.forEach(function () { dots.appendChild(document.createElement('i')); });
+
+      function capOf(key) { return document.querySelector('.key[data-key="' + key + '"]'); }
+
+      function paint() {
+        document.querySelectorAll('.target').forEach(function (el) { el.classList.remove('target'); });
+        document.querySelectorAll('.key').forEach(function (k) { k.classList.remove('now', 'ok'); });
+        steps.forEach(function (s, i) {
+          if (i < at) capOf(s.key).classList.add('ok');
+          dots.children[i].className = i < at ? 'ok' : i === at ? 'now' : '';
+        });
+        var step = steps[at];
+        if (step) {
+          capOf(step.key).classList.remove('ok');
+          capOf(step.key).classList.add('now');
+          if (step.target) $(step.target).classList.add('target');
+        } else {
+          finish();
+        }
+      }
+
+      function advance(ev) {
+        var step = steps[at];
+        if (!step || !step.done(ev)) return;
+        at++;
+        // A short beat, so the ✓ is seen before the next key lights up.
+        setTimeout(paint, 250);
+      }
+
+      function finish() {
+        document.body.classList.add('finished');
+        var s = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+        $('elapsed').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+        // Wikipedia in the reader's own language, as the first real page.
+        var lang = String(navigator.language || 'en').toLowerCase().split('-')[0];
+        lang = { iw: 'he', 'in': 'id' }[lang] || lang;
+        if (/^[a-z]{2,3}$/.test(lang)) $('real').href = 'https://' + lang + '.wikipedia.org/';
+      }
+
+      $('again').addEventListener('click', function () {
+        at = 0;
+        startedAt = 0;
+        document.body.classList.remove('finished');
+        document.querySelectorAll('.star.on').forEach(function (s) { s.classList.remove('on'); });
+        paint();
+        $('item1').focus();
+      });
+
+      // The stars work as stars, whichever one the user picks.
+      document.querySelectorAll('.star').forEach(function (s) {
+        s.addEventListener('click', function () { s.classList.toggle('on'); });
+      });
+
+      document.addEventListener('focusin', function (e) {
+        var hint = capOf('Escape');
+        if (hint.classList.contains('hint')) hint.classList.remove('hint');
+        advance({ type: 'focus', el: e.target });
+      });
+      document.addEventListener('click', function (e) {
+        var el = e.target.closest && e.target.closest('button');
+        if (el) advance({ type: 'click', el: el });
+      });
+
+      // The extension's F10 menu is added to the page when the page loads,
+      // and shown with a class.
+      new MutationObserver(function () { advance({ type: 'menu' }); })
+        .observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
+
+      // Capture on the window runs before the extension's own listener on the
+      // document, so every key is seen here, even the ones it keeps.
+      window.addEventListener('keydown', function (e) {
+        if (!startedAt) startedAt = Date.now();
+        var cap = capOf(e.key);
+        if (cap) cap.classList.add('down');
+      }, true);
+      window.addEventListener('keyup', function (e) {
+        var cap = capOf(e.key);
+        if (cap) cap.classList.remove('down');
+      }, true);
+
+      // An arrow that gets all the way back up to the window was not taken by
+      // the extension. With its ring on the page, the keys were handed to the
+      // page (Esc), and Esc takes them back. With no ring at all, the extension
+      // is not installed.
+      window.addEventListener('keydown', function (e) {
+        if (e.key.indexOf('Arrow') !== 0 || e.defaultPrevented) return;
+        if ($('tui-spotlight')) {
+          capOf('Escape').classList.add('hint');
+        } else {
+          document.body.classList.add('no-extension');
+        }
+      });
+
+      paint();
+    })();
+  </script>
+</body>
+
+</html>

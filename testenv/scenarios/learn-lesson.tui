@@ -1,0 +1,26 @@
+# The lesson that opens on install (docs/learn/) is done with the extension itself: each step
+# ends when the ring gets where the page marked, F10's menu shows, and Esc closes it. An arrow
+# the page sees after Esc handed it the keys lights Esc, which takes them back.
+../../docs/learn/index.html
+key:ArrowDown
+key:Escape
+wait:300
+key:ArrowDown
+eval:(() => { if (!document.querySelector('.key[data-key=Escape]').classList.contains('hint')) throw new Error('Esc not lit'); if (document.body.classList.contains('no-extension')) throw new Error('took the extension for missing'); return 'Esc lit'; })()
+key:Escape
+key:ArrowDown*2
+expect:css=#item3
+eval:(() => { if (document.querySelector('.key[data-key=Escape]').classList.contains('hint')) throw new Error('Esc still lit'); return 'cleared'; })()
+wait:300
+key:ArrowRight
+expect:css=#star3
+wait:300
+key:Enter
+wait:300
+eval:(() => { if (!document.getElementById('star3').classList.contains('on')) throw new Error('star not on'); return document.querySelector('.key.now').dataset.key; })()
+key:F10
+wait:400
+key:Escape
+wait:500
+eval:(() => { if (!document.body.classList.contains('finished')) throw new Error('not finished: ' + (document.querySelector('.key.now') || {}).dataset.key); return document.getElementById('elapsed').textContent; })()
+shot:learn-lesson

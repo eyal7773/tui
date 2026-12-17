@@ -89,6 +89,8 @@ const profiler = require('./profile');
 
 let EXT = path.resolve(__dirname, '../src');
 const WORK = path.join(__dirname, '.work');
+// The page background.js opens on install (its LEARN_URL).
+const LEARN_URL = 'https://eyal7773.github.io/tui/learn/';
 
 function parseArgs(argv) {
     const opts = { headed: false, debug: false, profile: 'default', viewport: '1400x900', steps: [] };
@@ -563,7 +565,19 @@ async function main() {
         console.log(`TUI Navigator ${version} from ${EXT}\nopen ${url}` +
             (archive ? ` (replayed from ${archive.parts.size} saved parts)` : ''));
 
-        const page = ctx.pages()[0] || await ctx.newPage();
+        // Each run loads the extension afresh, which Chrome counts as an
+        // install, and the first install opens the lesson (background.js).
+        // That tab is not the page under test: it is closed once it gets
+        // there, which may be after this point, from about:blank.
+        const isLesson = (p) => p.url().startsWith(LEARN_URL);
+        const page = ctx.pages().find((p) => !isLesson(p)) || await ctx.newPage();
+        const closeLesson = (p) => { if (p !== page && isLesson(p)) p.close().catch(() => {}); };
+        const watchLesson = (p) => {
+            closeLesson(p);
+            p.on('framenavigated', (f) => { if (f === p.mainFrame()) closeLesson(p); });
+        };
+        ctx.pages().forEach(watchLesson);
+        ctx.on('page', watchLesson);
         if (opts.asChrome && !opts.headed) {
             // "HeadlessChrome" in the user agent gets a bot check instead of the page.
             const cdp = await ctx.newCDPSession(page);

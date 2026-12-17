@@ -2,11 +2,19 @@
 // can be tested without Chrome.
 importScripts('recap-rules.js', 'benefit-rules.js');
 
-chrome.runtime.onInstalled.addListener(() => {
+// A one-minute lesson without words (docs/learn/): the user presses the keys
+// it shows, and the extension itself moves the ring there. It is on the web
+// rather than in the package because content scripts do not run on the
+// extension's own pages.
+const LEARN_URL = 'https://eyal7773.github.io/tui/learn/';
+
+chrome.runtime.onInstalled.addListener((details) => {
   console.log('TUI Navigator installed.');
   chrome.storage.session.setAccessLevel({ accessLevel: 'TRUSTED_AND_UNTRUSTED_CONTEXTS' });
   initStorage();
   scheduleRecapAlarm();
+  // Only the first install: an update or a browser update teaches nothing new.
+  if (details && details.reason === 'install') chrome.tabs.create({ url: LEARN_URL });
 });
 
 // Also init on service worker startup (after browser restart)

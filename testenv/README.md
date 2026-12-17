@@ -61,6 +61,11 @@ Each run clears the profile's cached service worker, so a change to
 
 `node tui.js` with no arguments lists every step and option.
 
+Chrome counts every run's fresh load of the extension as an install, and an
+install opens the lesson page (`docs/learn/`, see `background.js`). tui.js
+closes that tab when it appears, unless it is the page under test;
+`scenarios/learn-lesson.tui` runs the lesson from `docs/learn/index.html`.
+
 ## Regression suite
 
 Each fixed bug can be kept as a `scenarios/*.tui` file (the target, then one
