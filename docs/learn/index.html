@@ -348,6 +348,29 @@
     body.no-extension .missing { display: inline-flex; }
     .missing img { width: 24px; height: 24px; }
 
+    /* A phone or tablet: no extension and no keys to press, so the lesson
+       gives way to one line saying it is for a computer. Touch first and no
+       hover is what tells them apart; a laptop with a touch screen has both. */
+    .mobile {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      max-width: 340px;
+      text-align: center;
+      font: 17px/1.5 system-ui, "Segoe UI", Arial, sans-serif;
+    }
+
+    .mobile .pics { display: flex; align-items: center; gap: 18px; color: var(--ink-dim); }
+    .mobile svg { width: 56px; height: 56px; }
+    .mobile .no { color: #c2410c; }
+    .mobile .yes { color: var(--ring); }
+
+    @media (hover: none) and (pointer: coarse) {
+      .mobile { display: flex; }
+      .app, .keys, .dots, .done, .missing { display: none !important; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::after { animation: none !important; transition: none !important; }
       .target::after { opacity: 1; }
@@ -367,6 +390,21 @@
       1′
     </span>
   </header>
+
+  <div class="mobile" role="note">
+    <div class="pics" aria-hidden="true">
+      <svg class="no" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="14" y="5" width="20" height="38" rx="3.5" />
+        <path d="M21 37h6M8 8l32 32" />
+      </svg>
+      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+      <svg class="yes" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="8" y="9" width="32" height="21" rx="2.5" />
+        <path d="M4 37h40l-3-7H7zM20 33.5h8" />
+      </svg>
+    </div>
+    <p id="mobile-text">This is for a computer with a keyboard. Open this page on your computer.</p>
+  </div>
 
   <a class="missing" href="https://chromewebstore.google.com/detail/tui-navigator/oomkmmphonadmacagkoadcemembddpno">
     <img src="../icon.png" alt=""> Chrome Web Store ↗
@@ -549,6 +587,31 @@
       });
 
       paint();
+    })();
+
+    // The one sentence of the page, in the reader's language: shown only on
+    // a phone, where the pictures alone could be read as a fault.
+    (function () {
+      var say = {
+        he: 'העמוד הזה מיועד למחשב עם מקלדת. פתחו אותו במחשב.',
+        es: 'Esto es para un ordenador con teclado. Abre esta página en tu ordenador.',
+        zh: '此页面适用于带键盘的电脑。请在电脑上打开。',
+        ar: 'هذه الصفحة مخصّصة لحاسوب بلوحة مفاتيح. افتحها على حاسوبك.',
+        pt: 'Isto é para um computador com teclado. Abra esta página no seu computador.',
+        id: 'Halaman ini untuk komputer dengan keyboard. Buka di komputer Anda.',
+        fr: 'Ceci est fait pour un ordinateur avec clavier. Ouvrez cette page sur votre ordinateur.',
+        ja: 'このページはキーボードのあるパソコン向けです。パソコンで開いてください。',
+        ru: 'Это для компьютера с клавиатурой. Откройте эту страницу на компьютере.',
+        de: 'Das ist für einen Computer mit Tastatur. Öffne diese Seite auf deinem Computer.',
+        hi: 'यह पेज कीबोर्ड वाले कंप्यूटर के लिए है। इसे अपने कंप्यूटर पर खोलें।'
+      };
+      var lang = String(navigator.language || 'en').toLowerCase().split('-')[0];
+      lang = { iw: 'he', 'in': 'id' }[lang] || lang;
+      if (!say[lang]) return;
+      var p = document.getElementById('mobile-text');
+      p.textContent = say[lang];
+      p.lang = lang;
+      p.dir = (lang === 'he' || lang === 'ar') ? 'rtl' : 'ltr';
     })();
   </script>
 </body>
