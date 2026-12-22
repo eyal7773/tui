@@ -440,7 +440,8 @@ class SpatialEngine {
         }
 
         // Calculate position
-        const rect = this.rectOf(el);
+        const cut = this.cutRect(el);
+        const rect = cut ? cut.rect : this.rectOf(el);
         const scrollX = window.scrollX || window.pageXOffset;
         const scrollY = window.scrollY || window.pageYOffset;
 
@@ -899,6 +900,11 @@ class SpatialEngine {
             if (r.height > window.innerHeight && r.bottom > 0 && r.top < window.innerHeight) return;
         }
         const covered = this.coveredEdges(el);
+        const cut = this.cutRect(el);
+        if (cut) {
+            this.revealShown(cut, covered);
+            return;
+        }
         const style = el.style;
         const saved = [style.scrollMarginTop, style.scrollMarginBottom];
         if (covered.top) style.scrollMarginTop = `${covered.top}px`;
@@ -910,6 +916,109 @@ class SpatialEngine {
             style.scrollMarginTop = saved[0];
             style.scrollMarginBottom = saved[1];
         }
+    }
+
+    /**
+     * What shows of el when a box around it that hides its overflow cuts it
+     * at the top or the bottom: { rect, box, below }, below for a cut at the
+     * bottom. Null when nothing cuts it, or too little of it shows.
+     *
+     * A script can scroll such a box, and so do focus() and scrollIntoView,
+     * but the user cannot scroll it back. Jira cuts a long description off,
+     * with "Show full description" pinned over its end. The ring stepped to
+     * the picture that is cut there, the box scrolled to show the rest of
+     * it, and took the button up into the middle of the picture, where no
+     * arrow reached it, and the start of the text out of sight for good.
+     * With enough of el in view the box is left as the page shows it.
+     *
+     * The search ends at a box that scrolls on its own: that one brings
+     * whatever is in it into view.
+     */
+    cutRect(el) {
+        if (!window.TuiViewRules || !el || !el.isConnected) return null;
+        let full = null;
+        let top = 0;
+        let bottom = 0;
+        let box = null;
+        let below = false;
+        for (let node = this.composedParent(el); node && node !== document.body && node !== document.documentElement; node = this.composedParent(node)) {
+            if (node.nodeType !== 1 || node.scrollHeight <= node.clientHeight + 1) continue;
+            const overflow = window.getComputedStyle(node).overflowY;
+            if (/auto|scroll|overlay/.test(overflow)) break;
+            if (overflow !== 'hidden') continue;
+            if (!full) {
+                if (window.getComputedStyle(el).position === 'fixed') return null;
+                full = this.rectOf(el);
+                top = full.top;
+                bottom = full.bottom;
+            }
+            const edge = node.getBoundingClientRect();
+            if (edge.top <= top + 1 && edge.bottom >= bottom - 1) continue;
+            below = below || edge.bottom < bottom - 1;
+            top = Math.max(top, edge.top);
+            bottom = Math.min(bottom, edge.bottom);
+            box = node;
+        }
+        if (!box || !window.TuiViewRules.enoughShown(bottom - top, full.height)) return null;
+        return { rect: this.slice(full, top, bottom), box, below };
+    }
+
+    /** rect from top to bottom only, as wide as it is. */
+    slice(rect, top, bottom) {
+        return { left: rect.left, right: rect.right, width: rect.width, top, bottom, height: bottom - top };
+    }
+
+    /**
+     * Where the arrows measure a cut element from (see cutRect), or null for
+     * any other: what shows of it, down to the first stop drawn over its end.
+     * That is where a "Show more" sits, and measured from the element's own
+     * end, hidden below it, ArrowDown passed it.
+     */
+    shownRect(el) {
+        const cut = this.cutRect(el);
+        if (!cut) return null;
+        const { rect, box, below } = cut;
+        if (!below) return rect;
+        let bottom = rect.bottom;
+        this.candidates.forEach(c => {
+            if (c === el || this.composedContains(el, c) || this.composedContains(c, el) || !this.composedContains(box, c)) return;
+            const r = this.rectOf(c);
+            if (r.top <= rect.top + 5 || r.top >= bottom || r.left >= rect.right || r.right <= rect.left) return;
+            const hit = this.deepElementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            if (hit && this.composedContains(c, hit)) bottom = r.top;
+        });
+        return this.slice(rect, rect.top, bottom);
+    }
+
+    /**
+     * Brings what shows of a cut element into view, scrolling the boxes
+     * around the one that cuts it, and the page, but not that one.
+     */
+    revealShown(cut, covered) {
+        const rules = window.TuiViewRules;
+        const behavior = this.scrollBehavior();
+        let { top, bottom } = cut.rect;
+        for (let node = this.composedParent(cut.box); node && node !== document.body && node !== document.documentElement; node = this.composedParent(node)) {
+            if (node.nodeType !== 1 || node.scrollHeight <= node.clientHeight + 1) continue;
+            if (!/auto|scroll|overlay/.test(window.getComputedStyle(node).overflowY)) continue;
+            const edge = node.getBoundingClientRect();
+            const low = Math.max(edge.top, covered.top);
+            const high = Math.min(edge.bottom, window.innerHeight - covered.bottom);
+            const wanted = rules.nearestScroll(top, bottom, low, high);
+            const by = Math.max(-node.scrollTop, Math.min(wanted, node.scrollHeight - node.clientHeight - node.scrollTop));
+            if (!by) continue;
+            node.scrollBy({ top: by, behavior });
+            top -= by;
+            bottom -= by;
+        }
+        const by = rules.nearestScroll(top, bottom, covered.top, window.innerHeight - covered.bottom);
+        if (by) window.scrollBy({ top: by, behavior });
+    }
+
+    /** el.focus(), without the browser scrolling a box that cuts el (see cutRect). */
+    giveFocus(el) {
+        if (this.cutRect(el)) el.focus({ preventScroll: true });
+        else el.focus();
     }
 
     /**
@@ -2342,7 +2451,8 @@ class SpatialEngine {
                 // and ArrowRight from the box went past the button, which
                 // lay inside the wrapper's edge.
                 const box = current._tui_input;
-                currentRect = this.rectOf(box && box.isConnected && this.composedContains(current, box) ? box : current);
+                const from = box && box.isConnected && this.composedContains(current, box) ? box : current;
+                currentRect = this.shownRect(from) || this.rectOf(from);
             }
 
             // The element under the ring was hidden or removed since it got
@@ -3920,7 +4030,13 @@ class SpatialEngine {
                 return;
             }
 
-            const rect = this.rectOf(cand);
+            let rect = this.rectOf(cand);
+            // Up to a cut element, from what is drawn over its end or lies
+            // below the cut: it ends where it is cut (see shownRect).
+            if (key === 'ArrowUp' && rect.top < currentRect.top && rect.bottom > currentRect.top + 5 &&
+                rect.left < currentRect.right && rect.right > currentRect.left) {
+                rect = this.shownRect(cand) || rect;
+            }
 
             // Step B: Spatial Filtering (Cone of Vision / Quarter Plane)
             let isValid = false;
@@ -4088,6 +4204,7 @@ class SpatialEngine {
                 best = between.find(s => window.TuiLineRules.isPassedOver(s.rect, upper, lower, rects) && clear(s)) || best;
             }
         }
+        if (best && !inMenu && mode !== 'extreme') best = this.restOfItem(scored, best, currentEl, key, clear) || best;
         let bestCandidate = best ? best.cand : null;
 
         // A box taller than the window, with stops of its own, is entered
@@ -4127,6 +4244,32 @@ class SpatialEngine {
             .map(s => `${LOG.describe(s.cand, s.rect)} =${Math.round(s.score)}`).join(' | ') || 'none that way';
 
         return bestCandidate;
+    }
+
+    /**
+     * The stop of the ring's own item that a step up or down out of the item
+     * would pass over, or null.
+     *
+     * Inside an item, the next item is as wide as the list and always
+     * straight ahead, while the item's own next stop may lie a little to the
+     * side. In Slack a message's "5 replies" starts 10px right of the link
+     * above it, and ArrowDown from the link went one pixel's score past it
+     * to the next message. In Jira "Show full description" is left of the
+     * link above it, and the arrow left the description without it.
+     *
+     * Only one about as near as what lies beyond: in a wide panel, a link
+     * far across in another column is not what comes next.
+     */
+    restOfItem(scored, best, currentEl, key, clear) {
+        if (!currentEl || (key !== 'ArrowDown' && key !== 'ArrowUp')) return null;
+        const ABOUT_AS_NEAR = 1.5;
+        const stops = new Set(this.candidates);
+        let item = this.composedParent(currentEl);
+        while (item && !stops.has(item)) item = this.composedParent(item);
+        if (!item || this.composedContains(item, best.cand)) return null;
+        return scored.find(s => s.score <= best.score * ABOUT_AS_NEAR && this.composedContains(item, s.cand) &&
+            (key === 'ArrowDown' ? s.rect.bottom <= best.rect.top + 5 : s.rect.top >= best.rect.bottom - 5) &&
+            clear(s)) || null;
     }
 
     /**
@@ -4349,6 +4492,13 @@ class SpatialEngine {
         // below the cell, were never reached: ArrowDown skipped the thread.
         if (this.isInGridCell(el)) return true;
 
+        // So does a list that hands one tab stop from item to item, however
+        // deep in the item the control lies. In Slack a message's "5 replies"
+        // is seven levels down when a picture stands beside the text, and it
+        // could be reached only while its message was the one with the stop.
+        const item = el.parentElement && el.parentElement.closest('[role="listitem"][tabindex], li[tabindex]');
+        if (item && this.rowOfRovingList(item)) return true;
+
         // Walk up ancestors (limit depth to avoid perf issues)
         let ancestor = el.parentElement;
         let depth = 0;
@@ -4531,7 +4681,7 @@ class SpatialEngine {
                 // still step on until Enter (see the focusin listener).
                 this.arrival = { box: el, at: performance.now() };
 
-                parent.focus();
+                this.giveFocus(parent);
 
                 // CRITICAL FIX: Verify wrapper focus success
                 // If focus didn't move to parent (or inside it), it means parent refused focus.
@@ -4590,7 +4740,7 @@ class SpatialEngine {
         document.addEventListener('focusin', seen, true);
         document.addEventListener('focusout', seen, true);
         try {
-            el.focus();
+            this.giveFocus(el);
 
             // Nor can a link without an href, which pages drive from a click
             // handler: Le Monde's consent wall is made of them, focus stayed on
@@ -4604,7 +4754,7 @@ class SpatialEngine {
                 el.tagName !== 'LABEL' && !el.disabled && !el.hasAttribute('tabindex')) {
                 el.setAttribute('tabindex', '-1');
                 el._tui_tabindex = true;
-                el.focus();
+                this.giveFocus(el);
             }
         } finally {
             document.removeEventListener('focusin', seen, true);

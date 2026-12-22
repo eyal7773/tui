@@ -199,6 +199,28 @@
     return width * height >= view.width * view.height * PAGE_FRAME_RATIO;
   }
 
+  /**
+   * How far a box showing low..high has to scroll to bring top..bottom into
+   * it by the shortest way, as scrollIntoView's block: 'nearest' does. Zero
+   * when it is in view, or fills the view from edge to edge.
+   */
+  function nearestScroll(top, bottom, low, high) {
+    if (top < low === bottom > high) return 0;
+    const fits = bottom - top <= high - low;
+    return (top < low) === fits ? top - low : bottom - high;
+  }
+
+  /** The least of an element, in pixels, that is enough of it to see. */
+  const ENOUGH_SHOWN = 40;
+
+  /**
+   * Is enough of an element in view when shown pixels of its height are?
+   * Half of it, or for a tall one a couple of lines.
+   */
+  function enoughShown(shown, height) {
+    return shown >= Math.min(height / 2, ENOUGH_SHOWN);
+  }
+
   /** Space kept between the scroll cue and the edge it sits by. */
   const CUE_INSET = 8;
 
@@ -224,6 +246,8 @@
   }
 
   root.TuiViewRules = {
+    nearestScroll,
+    enoughShown,
     scrollCueSpot,
     CUE_INSET,
     holdsPage,

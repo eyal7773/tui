@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Items whose last stop is off to the side</title>
+<style>
+  body { margin: 20px; font: 14px/20px Arial, sans-serif; }
+  #list { position: relative; height: 420px; width: 900px; }
+  [role="listitem"] { position: absolute; left: 0; width: 900px; }
+  .text { margin-left: 80px; }
+  .task { margin-left: 50px; }
+  .replies { margin-left: 87px; height: 20px; border: 0; padding: 0; }
+  #card { width: 720px; height: 300px; position: relative; border: 1px solid #ccc; cursor: pointer; }
+  #card a, #card button { position: absolute; }
+  #side { position: absolute; left: 1000px; top: 20px; }
+</style>
+</head>
+<body>
+<!-- A chat: messages hand one tab stop from one to the next, and the
+     controls of the others hold -1, deep inside their message. -->
+<div id="list" role="list">
+  <div role="listitem" tabindex="0" id="m1" style="top:0;height:242px">
+    <div><div><div><div><div><div>
+      <div class="text" style="height:68px;padding-top:4px"><button id="from1" tabindex="0">Dana</button> Please water the beds</div>
+      <div class="text"><a class="task" id="task" href="#task" tabindex="0">list</a></div>
+      <div class="text" style="height:118px"></div>
+      <div><button class="replies" id="replies" tabindex="0">5 replies</button></div>
+    </div></div></div></div></div></div>
+  </div>
+  <div role="listitem" tabindex="-1" id="m2" style="top:242px;height:31px">
+    <div class="text"><button id="from2" tabindex="-1">Omer</button> Done</div>
+  </div>
+</div>
+<!-- An item that is a control itself, with links and a button inside. -->
+<div id="card" role="button" tabindex="0">
+  <a id="inner" href="#inner" style="left:205px;top:60px">Seed catalogue</a>
+  <button id="full" style="left:8px;top:268px;width:111px">Show it all</button>
+</div>
+<p style="margin:24px 0 0 100px"><button id="dismiss">Dismiss</button></p>
+<!-- A wide panel in two columns: the far column is not what comes next. -->
+<div id="side" role="button" tabindex="0" style="width:700px;height:300px;cursor:pointer">
+  <a id="near" href="#near" style="position:absolute;left:0;top:20px">Near</a>
+  <a id="far" href="#far" style="position:absolute;left:600px;top:200px">Far</a>
+</div>
+<p style="position:absolute;left:1000px;top:330px;margin:0"><a id="below" href="#below">Below the panel</a></p>
+</body>
+</html>

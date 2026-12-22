@@ -1,0 +1,24 @@
+# Inside an item, ArrowDown goes to the item's own last stop, a little to the side, before the next item: a message's "5 replies" to the right of the link above it, a card's button to the left of its link. Both ways, also in a message whose controls hold -1 because another message has the list's one tab stop. A link far across in another column of a wide panel is not next.
+pages/rest-of-item.html
+start:css=#task
+key:ArrowDown
+expect:css=#replies
+key:ArrowDown
+expect:css=#from2
+# The chat gives the tab stop to the second message, as its script does.
+eval:(() => { document.querySelectorAll('#m1, #m1 [tabindex]').forEach(e => e.setAttribute('tabindex', '-1')); document.querySelectorAll('#m2, #m2 [tabindex]').forEach(e => e.setAttribute('tabindex', '0')); return 'the stop moved on'; })()
+key:ArrowUp
+expect:css=#replies
+start:css=#inner
+key:ArrowDown
+expect:css=#full
+key:ArrowDown
+expect:css=#dismiss
+start:css=#card
+key:Control+ArrowDown
+expect:css=#inner
+key:Control+ArrowDown
+expect:css=#full
+start:css=#near
+key:ArrowDown
+expect:css=#below

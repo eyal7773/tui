@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
 require('../src/view-rules.js');
-const { withinReach, onScreen, bandFor, holdsPage, scrollCueSpot, CUE_INSET, VERTICAL_REACH_RATIO } = globalThis.TuiViewRules;
+const { nearestScroll, enoughShown, withinReach, onScreen, bandFor, holdsPage, scrollCueSpot, CUE_INSET, VERTICAL_REACH_RATIO } = globalThis.TuiViewRules;
 
 const VIEW = { width: 1000, height: 800 };
 
@@ -239,4 +239,28 @@ test('the cue stays inside the window, however little of the box shows', () => {
   const low = scrollCueSpot(r(0, 790, 20, 300), VIEW, CUE);
   assert.ok(low.top + 36 <= 800 - CUE_INSET, JSON.stringify(low));
   assert.ok(low.left >= CUE_INSET, JSON.stringify(low));
+});
+
+/* ── what a box cuts off ────────────────────────────────────────────────── */
+
+test('nothing scrolls for what is in view, or fills the view', () => {
+  assert.equal(nearestScroll(100, 200, 0, 800), 0);
+  assert.equal(nearestScroll(-50, 900, 0, 800), 0);
+});
+
+test('what fits is brought in by its nearer edge', () => {
+  assert.equal(nearestScroll(-30, 70, 0, 800), -30);
+  assert.equal(nearestScroll(750, 850, 0, 800), 50);
+});
+
+test('what does not fit fills the view, by the shorter way', () => {
+  assert.equal(nearestScroll(-300, 700, 0, 800), -100);
+  assert.equal(nearestScroll(100, 1100, 0, 800), 100);
+});
+
+test('half of a small thing is enough of it to see, and 40px of a tall one', () => {
+  assert.equal(enoughShown(12, 24), true);
+  assert.equal(enoughShown(8, 24), false);
+  assert.equal(enoughShown(40, 455), true);
+  assert.equal(enoughShown(30, 455), false);
 });

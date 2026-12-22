@@ -1,0 +1,31 @@
+# A long text cut off by a box that hides its overflow, with "Show all" pinned over its end. Stepping to the picture that is cut there does not scroll the box, which the user could not scroll back; "Show all" is the next stop down, and is reached from below too. Shift+ArrowDown and Shift+ArrowUp scroll the column there and back.
+pages/cut-text-show-all.html
+start:css=#link
+key:ArrowDown
+expect:css=#picture
+wait:400
+eval:(() => { const t = document.getElementById('text'); if (t.scrollTop) throw new Error('the cut text scrolled ' + t.scrollTop); const r = document.getElementById('tui-spotlight').getBoundingClientRect(); const b = t.getBoundingClientRect(); if (r.bottom > b.bottom + 6) throw new Error('ring ends at ' + r.bottom + ', the box at ' + b.bottom); return 'not scrolled, ring inside the box'; })()
+key:ArrowDown
+expect:css=#show-all
+key:ArrowDown
+expect:css=#add
+key:ArrowUp
+expect:css=#show-all
+key:ArrowUp
+expect:css=#picture
+key:ArrowUp
+expect:css=#link
+key:Shift+ArrowDown*2
+wait:300
+eval:(() => { const y = document.getElementById('column').scrollTop; if (y !== 80) throw new Error('column at ' + y); return y; })()
+key:Shift+ArrowUp*2
+wait:300
+eval:(() => { const y = document.getElementById('column').scrollTop, t = document.getElementById('text').scrollTop; if (y || t) throw new Error('column at ' + y + ', text at ' + t); return 'back at the start'; })()
+# The part that shows is still brought into view, by the column alone.
+eval:(() => { document.getElementById('column').scrollTop = 300; return 'scrolled down'; })()
+start:css=#add
+eval:(() => { document.getElementById('column').scrollTop = 300; return 'scrolled down'; })()
+key:ArrowUp*2
+expect:css=#picture
+wait:500
+eval:(() => { const t = document.getElementById('text'), p = document.getElementById('picture').getBoundingClientRect(); if (t.scrollTop) throw new Error('the cut text scrolled ' + t.scrollTop); if (p.top < 0) throw new Error('picture starts at ' + p.top); return 'picture in view'; })()

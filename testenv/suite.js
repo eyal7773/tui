@@ -3,6 +3,7 @@
  * Runs every scenario in scenarios/ (or the ones named) and prints a summary.
  *
  *   node suite.js [scenario.tui ...] [--ext dir] [--local]
+ *                 [--profile name]
  *
  * A .tui file is the arguments of one tui.js run, one per line: the target
  * first, then the steps. Lines starting with # are comments, and a relative
@@ -12,7 +13,8 @@
  * A scenario on a live site is SKIP, not FAIL, when the site did not serve
  * the page it was written for (tui.js exits 3): the page did not load, or a
  * start step's element is gone. --local leaves the live sites out, for a
- * quick run whose result depends on the extension only.
+ * quick run whose result depends on the extension only. Two runs at the same
+ * time need a --profile each.
  */
 
 const fs = require('fs');
@@ -23,6 +25,8 @@ const args = process.argv.slice(2);
 const extra = [];
 const ext = args.indexOf('--ext');
 if (ext >= 0) extra.push('--ext', path.resolve(args.splice(ext, 2)[1]));
+const profile = args.indexOf('--profile');
+if (profile >= 0) extra.push('--profile', args.splice(profile, 2)[1]);
 const local = args.indexOf('--local');
 const localOnly = local >= 0;
 if (localOnly) args.splice(local, 1);
