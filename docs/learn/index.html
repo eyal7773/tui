@@ -13,8 +13,10 @@
     a dashed outline marks where the ring should go, and the step is done when
     the ring gets there. Keys are watched from the window's capture phase,
     which runs before the extension takes them, so pressing any key lights
-    its cap. A step is done by what happened (focus, a click, the extension's
-    menu shown), never by which key was pressed.
+    its cap. A step is done by what happened (focus, a click, a scroll, text
+    selected, the extension's menu shown), not by which key was pressed. The
+    one exception is scrolling: the plain arrow scrolls too, by moving the
+    ring, so that step also asks that Shift was held.
   -->
   <style>
     :root {
@@ -74,6 +76,8 @@
 
     .app {
       width: min(560px, 100%);
+      /* Its content is clipped, so a low window would squeeze it. */
+      flex: none;
       background: var(--panel);
       border: 1px solid var(--rule);
       border-radius: 12px;
@@ -96,6 +100,77 @@
     }
 
     .rows { padding: 10px; display: grid; gap: 8px; }
+
+    /* The second part of the lesson takes the place of the first, at the same
+       size, and scrolls inside it. */
+    .scenes { position: relative; }
+    #scene2 { display: none; position: absolute; inset: 0; overflow-y: auto; align-content: start; }
+    .scenes.second #scene1 { visibility: hidden; }
+    .scenes.second #scene2 { display: grid; }
+
+    .card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      background: #fff;
+      border: 1px solid var(--rule);
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .card button {
+      position: relative;
+      width: 48px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      background: var(--panel);
+      border: 1px solid var(--rule);
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .card svg { width: 20px; height: 20px; }
+    .card path { fill: none; stroke: #9aa29c; stroke-width: 1.6; stroke-linejoin: round; }
+    .card .on path { fill: #d6455d; stroke: #d6455d; }
+    .card .star.on path { fill: var(--gold); stroke: var(--gold); }
+
+    .picture { display: block; width: 100%; height: 270px; border-radius: 8px; }
+
+    #digits {
+      justify-content: center;
+      font-size: 26px;
+      line-height: 30px;
+      letter-spacing: 0.6em;
+    }
+
+    /* More below: shown on the step that scrolls. */
+    .more {
+      display: none;
+      position: absolute;
+      left: 50%;
+      bottom: 12px;
+      width: 40px;
+      height: 40px;
+      margin-left: -20px;
+      place-items: center;
+      border: 2px dashed var(--ring);
+      border-radius: 50%;
+      background: var(--panel);
+      color: var(--ring);
+      pointer-events: none;
+      animation: sink 1.4s ease-in-out infinite;
+    }
+
+    .more.on { display: grid; }
+    .more svg { width: 22px; height: 22px; }
+
+    @keyframes sink {
+      0%, 100% { transform: translateY(-4px); }
+      50% { transform: translateY(4px); }
+    }
 
     .row { display: flex; gap: 8px; align-items: stretch; }
 
@@ -178,8 +253,8 @@
       gap: 8px;
       grid-template-areas:
         "esc f10 .   .  .  .   ."
-        ".   .   .   up .  .   ."
-        ".   .   lf  dn rt .   enter";
+        "shift shift . up .  .   ."
+        "ctrl .  lf  dn rt .   enter";
     }
 
     .key {
@@ -206,6 +281,9 @@
     .key[data-key="ArrowRight"] { grid-area: rt; }
     .key[data-key="Enter"] { grid-area: enter; font-size: 13px; }
 
+    .key[data-key="Shift"] { grid-area: shift; font-size: 14px; }
+    .key[data-key="Control"] { grid-area: ctrl; font-size: 14px; }
+
     .key.down {
       transform: translateY(3px);
       border-bottom-width: 1px;
@@ -224,6 +302,9 @@
       70% { transform: translateY(3px); }
       80% { transform: translateY(0); box-shadow: 0 0 0 10px rgba(0, 166, 63, 0); }
     }
+
+    /* Held, as Shift is while the arrow is pressed: it stays down. */
+    .key.now.down { animation: none; background: #007a2e; }
 
     /* A key already learned. */
     .key.ok {
@@ -412,28 +493,54 @@
 
   <div class="app" role="group" aria-label="Practice">
     <div class="bar" aria-hidden="true"><i></i><i></i><i></i></div>
-    <div class="rows">
-      <div class="row">
-        <button class="item" id="item1" type="button" aria-label="Row 1">
-          <span class="avatar" style="background:#9cc9e8"></span>
-          <span class="lines"><b style="width:55%"></b><span style="width:85%"></span></span>
-        </button>
-        <button class="star" id="star1" type="button" aria-label="Star row 1"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" /></svg></button>
+    <div class="scenes">
+      <div class="rows" id="scene1">
+        <div class="row">
+          <button class="item" id="item1" type="button" aria-label="Row 1">
+            <span class="avatar" style="background:#9cc9e8"></span>
+            <span class="lines"><b style="width:55%"></b><span style="width:85%"></span></span>
+          </button>
+          <button class="star" id="star1" type="button" aria-label="Star row 1"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" /></svg></button>
+        </div>
+        <div class="row">
+          <button class="item" id="item2" type="button" aria-label="Row 2">
+            <span class="avatar" style="background:#f2b8a2"></span>
+            <span class="lines"><b style="width:40%"></b><span style="width:70%"></span></span>
+          </button>
+          <button class="star" id="star2" type="button" aria-label="Star row 2"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" /></svg></button>
+        </div>
+        <div class="row">
+          <button class="item" id="item3" type="button" aria-label="Row 3">
+            <span class="avatar" style="background:#b7d9a8"></span>
+            <span class="lines"><b style="width:62%"></b><span style="width:78%"></span></span>
+          </button>
+          <button class="star" id="star3" type="button" aria-label="Star row 3"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" /></svg></button>
+        </div>
       </div>
-      <div class="row">
-        <button class="item" id="item2" type="button" aria-label="Row 2">
-          <span class="avatar" style="background:#f2b8a2"></span>
-          <span class="lines"><b style="width:40%"></b><span style="width:70%"></span></span>
-        </button>
-        <button class="star" id="star2" type="button" aria-label="Star row 2"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" /></svg></button>
+      <div class="rows" id="scene2">
+        <div class="row">
+          <button class="item" id="item4" type="button" aria-label="Row 4">
+            <span class="avatar" style="background:#d3b9e6"></span>
+            <span class="lines"><b style="width:48%"></b><span style="width:74%"></span></span>
+          </button>
+        </div>
+        <div class="card" id="card" role="button" tabindex="0" aria-label="Card">
+          <span class="avatar" style="background:#f0d48a"></span>
+          <span class="lines"><b style="width:60%"></b></span>
+          <button id="heart" type="button" aria-label="Like"><svg viewBox="0 0 24 24"><path d="M12 20.3C6.4 16 3.2 12.900 3.200 9.200A4.700 4.700 0 0 1 12 6.900a4.700 4.700 0 0 1 8.800 2.300c0 3.700-3.200 6.800-8.800 11.100z" /></svg></button>
+          <button class="star" id="star4" type="button" aria-label="Star the card"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" /></svg></button>
+        </div>
+        <svg class="picture" viewBox="0 0 540 270" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <rect width="540" height="270" fill="#cfe4ee" />
+          <circle cx="410" cy="70" r="30" fill="#f4cf6b" />
+          <path d="M0 170L120 70l90 80 80-60 130 100 120-50v130H0z" fill="#a9c3b4" />
+          <path d="M0 210c90-40 180-30 270 0s180 30 270-10v70H0z" fill="#7fa88c" />
+        </svg>
+        <div class="row">
+          <button class="item" id="digits" type="button">12345</button>
+        </div>
       </div>
-      <div class="row">
-        <button class="item" id="item3" type="button" aria-label="Row 3">
-          <span class="avatar" style="background:#b7d9a8"></span>
-          <span class="lines"><b style="width:62%"></b><span style="width:78%"></span></span>
-        </button>
-        <button class="star" id="star3" type="button" aria-label="Star row 3"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" /></svg></button>
-      </div>
+      <div class="more" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6" /></svg></div>
     </div>
   </div>
 
@@ -445,6 +552,8 @@
     <div class="key arrow" data-key="ArrowDown">↓</div>
     <div class="key arrow" data-key="ArrowRight">→</div>
     <div class="key" data-key="Enter">Enter</div>
+    <div class="key" data-key="Shift">⇧ Shift</div>
+    <div class="key" data-key="Control">Ctrl</div>
   </div>
 
   <div class="dots" aria-hidden="true"></div>
@@ -479,51 +588,140 @@
         return !!m && m.classList.contains('tui-menu-visible');
       };
 
-      // Each step: the key that does it, where the ring should be, and what
+      // On a Mac, Ctrl+↓ belongs to the system and may never reach the page,
+      // so going inside an item is left out there, and the card with it.
+      var mac = /mac/i.test(navigator.platform || '');
+      var box = $('scene2');
+
+      var inTextMode = function () { return !!$('tui-text-badge'); };
+      var digitsShown = function () {
+        var d = $('digits').getBoundingClientRect(), b = box.getBoundingClientRect();
+        return d.top >= b.top - 1 && d.bottom <= b.bottom + 1;
+      };
+      var selectedDigits = function () {
+        return String(window.getSelection()).replace(/\D/g, '').length;
+      };
+      var WANTED_DIGITS = 3;
+      // Whether Shift+→ can still select enough from where the caret is.
+      var canSelect = function () {
+        var sel = window.getSelection();
+        if (!sel.rangeCount || !$('digits').contains(sel.anchorNode)) return false;
+        return $('digits').textContent.length - sel.anchorOffset >= WANTED_DIGITS;
+      };
+      var withShift = false; // Whether Shift was held at the last arrow
+      var lastIn = null; // Where the ring last was in the second scene
+
+      // Each step: the keys that do it, where the ring should be, and what
       // tells that it happened. A step is done by its outcome, so a user who
-      // gets there another way is not held back.
+      // gets there another way is not held back. `from` is where the ring has
+      // to be for the keys to do it: with the ring elsewhere, the arrow that
+      // leads there lights up instead (see detour).
       var steps = [
-        { key: 'ArrowDown', target: 'item3', done: function (ev) { return ev.type === 'focus' && ev.el === $('item3'); } },
-        { key: 'ArrowRight', target: 'star3', done: function (ev) { return ev.type === 'focus' && ev.el === $('star3'); } },
-        { key: 'Enter', target: 'star3', done: function (ev) { return ev.type === 'click' && ev.el === $('star3'); } },
-        { key: 'F10', done: function (ev) { return ev.type === 'menu' && menuShown(); } },
-        { key: 'Escape', done: function (ev) { return ev.type === 'menu' && !menuShown(); } }
-      ];
+        { keys: ['ArrowDown'], target: 'item3', done: function (ev) { return ev.type === 'focus' && ev.el === $('item3'); } },
+        { keys: ['ArrowRight'], target: 'star3', done: function (ev) { return ev.type === 'focus' && ev.el === $('star3'); } },
+        { keys: ['Enter'], target: 'star3', done: function (ev) { return ev.type === 'click' && ev.el === $('star3'); } },
+        {
+          keys: ['Control', 'ArrowDown'], target: 'heart', second: true, inside: true,
+          from: function (el) { return el === $('card'); }, back: 'card',
+          done: function (ev) { return ev.type === 'focus' && ev.el !== $('card') && $('card').contains(ev.el); }
+        },
+        {
+          keys: ['Shift', 'ArrowDown'], second: true, more: true,
+          from: function (el) { return el !== $('digits'); }, back: mac ? 'item4' : 'card',
+          done: function (ev) { return ev.type === 'scroll' && withShift && document.activeElement !== $('digits') && digitsShown(); }
+        },
+        { keys: ['ArrowDown'], target: 'digits', second: true, done: function (ev) { return ev.type === 'focus' && ev.el === $('digits'); } },
+        {
+          keys: ['Shift', 'ArrowRight'], target: 'digits', second: true, text: true,
+          from: function (el) { return el === $('digits'); }, back: 'digits',
+          done: function (ev) { return ev.type === 'select' && inTextMode() && selectedDigits() >= WANTED_DIGITS; }
+        },
+        { keys: ['Escape'], second: true, text: true, done: function (ev) { return ev.type === 'page' && !inTextMode(); } },
+        { keys: ['F10'], second: true, done: function (ev) { return ev.type === 'page' && menuShown(); } },
+        { keys: ['Escape'], second: true, done: function (ev) { return ev.type === 'page' && !menuShown(); } }
+      ].filter(function (s) { return !(mac && s.inside); });
+
+      if (mac) {
+        $('card').style.display = 'none';
+        capOf('Control').style.visibility = 'hidden';
+      }
 
       var at = 0;
       var startedAt = 0;
+      var painting = 0;
       var dots = document.querySelector('.dots');
       steps.forEach(function () { dots.appendChild(document.createElement('i')); });
 
       function capOf(key) { return document.querySelector('.key[data-key="' + key + '"]'); }
 
+      // What to press first when the step's own keys would not do it from here:
+      // Esc out of text mode, or the arrow back to where the step starts.
+      function detour(step) {
+        if (inTextMode() && (!step.text || (step.from && !canSelect()))) return { keys: ['Escape'] };
+        var el = document.activeElement;
+        if (inTextMode() || !step.from || step.from(el)) return null;
+        var back = $(step.back);
+        var below = el === document.body || (el.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING);
+        return { keys: [below ? 'ArrowDown' : 'ArrowUp'], target: step.back };
+      }
+
+      function sceneIsSecond() { return document.querySelector('.scenes').classList.contains('second'); }
+
+      // Swaps the practice window's content, and puts the ring in the new one.
+      function showScene(second) {
+        if (sceneIsSecond() === second) return;
+        document.querySelector('.scenes').classList.toggle('second', second);
+        box.scrollTop = 0;
+        $(second ? 'item4' : 'item1').focus();
+      }
+
       function paint() {
+        clearTimeout(painting);
+        var step = steps[at];
+        if (step) showScene(!!step.second);
         document.querySelectorAll('.target').forEach(function (el) { el.classList.remove('target'); });
         document.querySelectorAll('.key').forEach(function (k) { k.classList.remove('now', 'ok'); });
         steps.forEach(function (s, i) {
-          if (i < at) capOf(s.key).classList.add('ok');
+          if (i < at) s.keys.forEach(function (k) { capOf(k).classList.add('ok'); });
           dots.children[i].className = i < at ? 'ok' : i === at ? 'now' : '';
         });
-        var step = steps[at];
+        var press = step && (detour(step) || step);
+        document.querySelector('.more').classList.toggle('on', !!press && !!press.more);
         if (step) {
-          capOf(step.key).classList.remove('ok');
-          capOf(step.key).classList.add('now');
-          if (step.target) $(step.target).classList.add('target');
+          press.keys.forEach(function (k) {
+            capOf(k).classList.remove('ok');
+            capOf(k).classList.add('now');
+          });
+          if (press.target) $(press.target).classList.add('target');
         } else {
           finish();
         }
       }
 
+      function paintSoon(ms) {
+        clearTimeout(painting);
+        painting = setTimeout(paint, ms);
+      }
+
       function advance(ev) {
         var step = steps[at];
-        if (!step || !step.done(ev)) return;
+        if (!step) return;
+        if (!step.done(ev)) {
+          // Not there yet, but the ring or the mode may have changed, and with
+          // it what to press next.
+          if (step.second && ev.type !== 'page' && sceneIsSecond()) paintSoon(100);
+          return;
+        }
         at++;
-        // A short beat, so the ✓ is seen before the next key lights up.
-        setTimeout(paint, 250);
+        // A short beat, so the ✓ is seen before the next key lights up; a
+        // longer one before the window's content changes.
+        paintSoon(steps[at] && !!steps[at].second !== !!step.second ? 700 : 250);
       }
 
       function finish() {
         document.body.classList.add('finished');
+        // In a low window the way on is below the edge.
+        document.querySelector('.after').scrollIntoView({ block: 'nearest' });
         var s = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
         $('elapsed').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
         // Wikipedia in the reader's own language, as the first real page.
@@ -536,19 +734,20 @@
         at = 0;
         startedAt = 0;
         document.body.classList.remove('finished');
-        document.querySelectorAll('.star.on').forEach(function (s) { s.classList.remove('on'); });
+        document.querySelectorAll('.star.on, #heart.on').forEach(function (s) { s.classList.remove('on'); });
         paint();
         $('item1').focus();
       });
 
       // The stars work as stars, whichever one the user picks.
-      document.querySelectorAll('.star').forEach(function (s) {
+      document.querySelectorAll('.star, #heart').forEach(function (s) {
         s.addEventListener('click', function () { s.classList.toggle('on'); });
       });
 
       document.addEventListener('focusin', function (e) {
         var hint = capOf('Escape');
         if (hint.classList.contains('hint')) hint.classList.remove('hint');
+        if (box.contains(e.target)) lastIn = e.target;
         advance({ type: 'focus', el: e.target });
       });
       document.addEventListener('click', function (e) {
@@ -556,9 +755,12 @@
         if (el) advance({ type: 'click', el: el });
       });
 
+      box.addEventListener('scroll', function () { advance({ type: 'scroll' }); });
+      document.addEventListener('selectionchange', function () { advance({ type: 'select' }); });
+
       // The extension's F10 menu is added to the page when the page loads,
-      // and shown with a class.
-      new MutationObserver(function () { advance({ type: 'menu' }); })
+      // and shown with a class. Its text mode is told by the badge it adds.
+      new MutationObserver(function () { advance({ type: 'page' }); })
         .observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
 
       // Capture on the window runs before the extension's own listener on the
@@ -567,11 +769,24 @@
         if (!startedAt) startedAt = Date.now();
         var cap = capOf(e.key);
         if (cap) cap.classList.add('down');
+        if (e.key === 'Escape') cap.classList.remove('hint');
+        if (e.key.indexOf('Arrow') === 0) {
+          withShift = e.shiftKey;
+          // Esc took the ring off the page. Put it back where it was, or the
+          // arrows would start from the page and not from this window.
+          if (sceneIsSecond() && document.activeElement === document.body && lastIn && !inTextMode() && !menuShown()) lastIn.focus();
+          // Already scrolled to the end, with the wheel: no scroll follows.
+          if (e.shiftKey && e.key === 'ArrowDown') advance({ type: 'scroll' });
+        }
       }, true);
       window.addEventListener('keyup', function (e) {
         var cap = capOf(e.key);
         if (cap) cap.classList.remove('down');
       }, true);
+      // A key let go in another window is never seen going up.
+      window.addEventListener('blur', function () {
+        document.querySelectorAll('.key.down').forEach(function (k) { k.classList.remove('down'); });
+      });
 
       // An arrow that gets all the way back up to the window was not taken by
       // the extension. With its ring on the page, the keys were handed to the

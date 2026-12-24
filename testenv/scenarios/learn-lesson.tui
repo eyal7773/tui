@@ -1,7 +1,10 @@
 # The lesson that opens on install (docs/learn/) is done with the extension itself: each step
-# ends when the ring gets where the page marked, F10's menu shows, and Esc closes it. An arrow
-# the page sees after Esc handed it the keys lights Esc, which takes them back.
+# ends when the ring gets where the page marked, the window scrolls with Shift, digits are
+# selected, F10's menu shows, and Esc closes it. An arrow the page sees after Esc handed it the
+# keys lights Esc, which takes them back. A wrong key (the plain arrow where Shift scrolls)
+# lights the way back, and the lesson goes on from there.
 ../../docs/learn/index.html
+eval:(() => { window.lit = want => { const got = [...document.querySelectorAll('.key.now')].map(k => k.dataset.key).sort().join('+'); if (got !== want) throw new Error('lit ' + got + ', not ' + want); return got; }; return lit('ArrowDown'); })()
 key:ArrowDown
 key:Escape
 wait:300
@@ -17,10 +20,55 @@ expect:css=#star3
 wait:300
 key:Enter
 wait:300
-eval:(() => { if (!document.getElementById('star3').classList.contains('on')) throw new Error('star not on'); return document.querySelector('.key.now').dataset.key; })()
+eval:(() => { if (!document.getElementById('star3').classList.contains('on')) throw new Error('star not on'); return 'star on'; })()
+wait:700
+expect:css=#item4
+eval:lit('ArrowDown')
+key:ArrowDown
+expect:css=#card
+wait:400
+eval:lit('ArrowDown+Control')
+shot:learn-inside
+key:Control+ArrowDown
+expect:css=#heart
+wait:400
+eval:lit('ArrowDown+Shift')
+shot:learn-scroll
+key:Escape*2
+key:ArrowDown
+expect:css=#digits
+wait:400
+eval:lit('ArrowUp')
+key:ArrowUp
+wait:400
+eval:lit('ArrowDown+Shift')
+key:Shift+ArrowDown*9
+wait:400
+eval:lit('ArrowDown')
+expect-not:css=#digits
+shot:learn-scrolled
+key:ArrowDown
+expect:css=#digits
+wait:400
+eval:lit('ArrowRight+Shift')
+key:Shift+ArrowRight*3
+wait:400
+eval:lit('Escape')
+shot:learn-text
+key:Escape
+wait:400
+expect:css=#digits
+eval:lit('F10')
 key:F10
 wait:400
+eval:lit('Escape')
 key:Escape
 wait:500
 eval:(() => { if (!document.body.classList.contains('finished')) throw new Error('not finished: ' + (document.querySelector('.key.now') || {}).dataset.key); return document.getElementById('elapsed').textContent; })()
 shot:learn-lesson
+key:ArrowDown
+expect:css=#again
+key:Enter
+wait:400
+expect:css=#item1
+eval:lit('ArrowDown')
