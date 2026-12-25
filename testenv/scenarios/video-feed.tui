@@ -1,0 +1,10 @@
+# A feed with a video in every post: the arrows go between the posts and their buttons as before.
+pages/video-many.html
+eval:setTimeout(() => { location.search = '?feed'; }, 0)
+wait:800
+key:ArrowDown
+expect:css=#post1
+key:ArrowDown
+expect:css=#play1
+key:ArrowDown
+expect:css=#post2

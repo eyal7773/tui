@@ -57,6 +57,11 @@
   background-color: transparent !important;
 }
 
+/* Round the page's video: nothing drawn over the picture. */
+.tui-focus-indicator.tui-on-video {
+  background-color: transparent !important;
+}
+
 /* Specific overrides for common elements if needed */
 .tui-focus-indicator img {
   filter: brightness(1.2) !important;
@@ -196,6 +201,15 @@
 #tui-hint .tui-hint-mark {
   font-size: 18px;
   font-weight: 700;
+}
+
+/* The ring, small, after Esc: what Escape brings while in a video. */
+#tui-hint .tui-hint-ring {
+  display: block;
+  width: 22px;
+  height: 14px;
+  border: 3px solid var(--tui-ring, #00ff00);
+  border-radius: 3px;
 }
 
 /* Two quick presses, then a pause, so it reads as "twice". */

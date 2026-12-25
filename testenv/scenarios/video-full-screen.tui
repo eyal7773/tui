@@ -1,0 +1,17 @@
+# In full screen every key is the player's and no ring shows; out of it the user is still in the video.
+pages/video-page.html
+wait:300
+key:f
+wait:500
+eval:(() => { if (!document.fullscreenElement) throw new Error('not in full screen'); return innerWidth + 'x' + innerHeight; })()
+key:ArrowRight
+key:ArrowDown
+expect-no-ring
+eval:said('f,ArrowRight,ArrowDown')
+key:f
+wait:500
+key:ArrowLeft
+eval:said('f,ArrowLeft')
+key:Escape
+wait:300
+expect-ring:css=#player

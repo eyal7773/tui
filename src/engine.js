@@ -86,6 +86,16 @@ class SpatialEngine {
         this.enteringFrame = false; // While a step in from the frame's edge is searched (see stepInFromEdge)
         this.frameExitOrigin = null; // Where the ring was in the frame a step just left (see handleFrameExit)
 
+        // A page that plays a video (see "THE PAGE'S VIDEO" below).
+        this.videoMode = null;      // 'in': the arrows are the video's; 'out': the ring's; null: no key yet
+        this.videoFresh = true;     // The user has not stepped or clicked elsewhere since the page came
+        this.videoUrl = location.pathname + location.search;
+        this.videoExits = 0;        // Times Escape was used to leave a video, kept across pages
+        this.videoReturn = null;    // Where the ring was when Escape went back to the video
+        this.lastPlayer = null;     // The player found last (see findMainPlayer)
+        this.playerFrame = null;    // The frame of an embedded player the user was in
+        this.lastAct = 0;           // When Enter or the mouse last did something on the page
+
         // Menu State
         this.isMenuOpen = false;
         this.menuContainer = null;
@@ -137,13 +147,19 @@ class SpatialEngine {
         // moved it while hearing that same key (see isUntouchedBox).
         on(document, 'focusin', (e) => {
             this.lastFocusAt = e.timeStamp;
+            this.videoFocusIn(e);
             const pulledIn = !!this.arrival && e.target === this.arrival.box && e.timeStamp - this.arrival.at < 1000;
             if (pulledIn) this.arrivedIn = e.target;
             else if (e.target !== this.arrivedIn) this.arrivedIn = null;
             this.refreshEditLook();
         }, { capture: true });
         on(document, 'focusout', () => this.refreshEditLook(), { capture: true });
-        on(document, 'mousedown', () => { this.arrival = null; this.arrivedIn = null; }, { capture: true, passive: true });
+        on(document, 'mousedown', (e) => {
+            this.arrival = null;
+            this.arrivedIn = null;
+            this.videoMouse(e);
+        }, { capture: true, passive: true });
+        on(document, 'fullscreenchange', () => { if (this.videoFillsScreen()) this.goInVideo('fullscreen'); });
         // NOTE: We keep scroll passive and bubbling as scroll doesn't usually get trapped like keys
         // Captured on the document rather than heard on the window: scroll does
         // not bubble, so a carousel scrolling its own box (BBC's "Recommended
@@ -161,6 +177,8 @@ class SpatialEngine {
             else if ('tuiFrameAccept' in data) this.handleFrameAccept(e);
             else if ('tuiFrameStep' in data) this.stepInFromEdge(e);
             else if ('tuiFrameBack' in data) this.takeRingBack(e);
+            else if ('tuiVideoExit' in data) this.handlePlayerFrame(e, true);
+            else if ('tuiVideoKey' in data) this.handlePlayerFrame(e, false);
         });
 
         // Passive interaction listeners to sync state without interference
@@ -422,6 +440,9 @@ class SpatialEngine {
         // marked as in a box.
         this.editing = !!this.editBox();
         if (this.spotlight) this.spotlight.classList.toggle('tui-editing', this.editing);
+        // Round a video: no fill over the picture.
+        const onVideo = el === this.mainPlayer() || el === this.playerFrame;
+        if (this.spotlight) this.spotlight.classList.toggle('tui-on-video', onVideo);
 
         // In text mode the caret stands in for the ring.
         if (this.textMode) {
@@ -441,7 +462,12 @@ class SpatialEngine {
 
         // Calculate position
         const cut = this.cutRect(el);
-        const rect = cut ? cut.rect : this.rectOf(el);
+        const whole = cut ? cut.rect : this.rectOf(el);
+        // A player as wide as the window (Vimeo), or as large, would have
+        // the ring's sides past the window's edges.
+        const rect = onVideo && window.TuiVideoRules
+            ? window.TuiVideoRules.ringInWindow(whole, { width: document.documentElement.clientWidth, height: window.innerHeight })
+            : whole;
         const scrollX = window.scrollX || window.pageXOffset;
         const scrollY = window.scrollY || window.pageYOffset;
 
@@ -688,6 +714,472 @@ class SpatialEngine {
         return this.motionSettings().behavior === 'smooth';
     }
 
+    /*
+     * THE PAGE'S VIDEO (see video-rules.js)
+     *
+     * On a page that plays a video, the arrows seek and set the volume while
+     * the user is on it. So the video is like a text box: in it, every key is
+     * the page's and there is no ring; Escape steps out, to a ring round the
+     * whole player, and the arrows go on from there. Escape again goes back
+     * in from anywhere, and so does Enter on the player.
+     *
+     * YouTube only hears its arrows while focus is in its player. Handing
+     * the keyboard over with focus on nothing left them dead there, which is
+     * why going in gives the player focus.
+     */
+
+    /** The box of the player the page is about, or null. Read at most every 100ms. */
+    mainPlayer() {
+        const now = performance.now();
+        if (this.playerSeen && now - this.playerSeen.at < 100) return this.playerSeen.el;
+        const el = this.findMainPlayer();
+        this.playerSeen = { at: now, el: el };
+        return el;
+    }
+
+    findMainPlayer() {
+        const rules = window.TuiVideoRules;
+        if (!rules) return null;
+        const viewport = { width: window.innerWidth, height: window.innerHeight };
+        const fromTop = (r) => ({ left: r.left, top: r.top + (window.scrollY || 0), width: r.width, height: r.height });
+
+        let videos = Array.from(document.querySelectorAll('video'));
+        // Then in web components, asked once for each search of the page
+        // (see discover): a new video there has the page searched again.
+        if (!videos.length && this.scopes && this.noVideoIn !== this.scopes) {
+            videos = this.scopes.flatMap(s => s === document ? [] : Array.from(s.querySelectorAll('video')));
+            if (!videos.length) this.noVideoIn = this.scopes;
+        }
+        const seen = [];
+        for (const video of videos) {
+            const style = window.getComputedStyle(video);
+            if (style.display === 'none' || !video.getClientRects().length) continue;
+            const player = this.playerAround(video);
+            if (!player) continue;
+            seen.push({
+                el: player,
+                box: fromTop(player.getBoundingClientRect()),
+                background: video.loop && video.muted && !video.controls,
+                linked: !!this.composedClosest(video, 'a[href], button, [role="button"], [role="link"]')
+            });
+        }
+        const main = rules.pickMain(seen, viewport);
+        if (main >= 0) return this.lastPlayer = seen[main].el;
+        // The one there was, for as long as it holds a video where it did:
+        // TED hides its video, or puts an advert's beside it, while it loads.
+        const last = this.lastPlayer;
+        if (last && last.isConnected && videos.some(v => this.inPlayer(last, v)) &&
+            rules.isMainSize(fromTop(last.getBoundingClientRect()), viewport)) return last;
+
+        // An embedded player: what is in the frame cannot be seen from here,
+        // but the frame said it holds a video (see handlePlayerFrame).
+        const frame = this.playerFrame;
+        return frame && frame.isConnected && rules.isMainSize(fromTop(frame.getBoundingClientRect()), viewport) ? frame : null;
+    }
+
+    /**
+     * The box of the player a video is in: the widest one round it that is
+     * still in its place, with its own buttons over it (see fitsPlayer).
+     */
+    playerAround(video) {
+        const rules = window.TuiVideoRules;
+        const CONTROLS = 'button, input, a[href], [role="button"], [role="slider"], [tabindex]';
+        const sized = (r) => r.width > 1 && r.height > 1;
+
+        let best = video;
+        let place = video.getBoundingClientRect();
+        // Cut away by the box it plays in: YouTube keeps the video above
+        // its player until it starts. The box stands for it then.
+        for (let node = this.composedParent(video), up = 0; node && node !== document.body && up < 4; node = this.composedParent(node), up++) {
+            const r = node.getBoundingClientRect();
+            if (!sized(r) || window.getComputedStyle(node).overflowY === 'visible') continue;
+            const shown = Math.max(0, Math.min(r.bottom, place.bottom) - Math.max(r.top, place.top));
+            if (shown < place.height / 2) { best = node; place = r; }
+            break;
+        }
+        if (!sized(place)) return null;
+
+        for (let node = this.composedParent(best); node && node !== document.body && node !== document.documentElement; node = this.composedParent(node)) {
+            const r = node.getBoundingClientRect();
+            if (!sized(r)) continue;   // a box of no size, its content placed on its own
+            if (rules.samePlace(r, best.getBoundingClientRect())) {
+                best = node;
+                continue;
+            }
+            const inner = best;
+            const added = Array.from(node.querySelectorAll(CONTROLS)).filter(c => !inner.contains(c));
+            if (!rules.fitsPlayer(place, r, !added.some(c => c.tagName === 'A'))) break;
+            // Only wider, with nothing of the player's in it: a page's column.
+            if (added.length || node.hasAttribute('tabindex')) best = node;
+        }
+        return best;
+    }
+
+    /** Whether el is the player or something in it. */
+    inPlayer(player, el) {
+        return !!player && !!el && (player === el || this.composedContains(player, el));
+    }
+
+    /**
+     * Tells which stops the plain arrows may take: the player as a whole,
+     * not the buttons in it, unless the ring is already among them. Then
+     * the player around them is the one left out. Ctrl+ArrowDown goes in.
+     */
+    outsidePlayer(from) {
+        const player = this.mainPlayer();
+        if (!player) return () => true;
+        const within = from !== player && this.inPlayer(player, from);
+        return (cand) => within ? cand !== player : cand === player || !this.inPlayer(player, cand);
+    }
+
+    /** Whether a video has the whole screen: every key is its page's then, Escape with them. */
+    videoFillsScreen() {
+        const full = document.fullscreenElement;
+        if (!full) return false;
+        const deep = this.shadowRootOf(full);
+        const videos = [full, ...full.querySelectorAll('video, iframe'), ...(deep ? deep.querySelectorAll('video, iframe') : [])];
+        return videos.some(v => {
+            if (v.tagName !== 'VIDEO' && v.tagName !== 'IFRAME') return false;
+            const r = v.getBoundingClientRect();
+            return r.width * r.height >= window.innerWidth * window.innerHeight / 2 || r.height >= window.innerHeight * 0.9;
+        });
+    }
+
+    /** Whether the arrows are the video's at this key press. */
+    videoHasKeys(player, active) {
+        const url = location.pathname + location.search;
+        if (url !== this.videoUrl) {
+            // Another video on the same document: picked by the user it
+            // starts as a page just opened, and one that came by itself
+            // changes nothing.
+            this.videoUrl = url;
+            if (this.lastAct) {
+                this.videoMode = null;
+                this.videoFresh = true;
+            }
+        }
+        const inside = this.inPlayer(player, active);
+        const nowhere = !active || active === document.body || active === document.documentElement ||
+            (!inside && this.composedContains(active, player));
+        if (this.videoMode === null) this.videoMode = inside || (nowhere && this.videoFresh) ? 'in' : 'out';
+        if (this.videoMode !== 'in') return false;
+        // Focus went elsewhere: Tab, or the page's own key for its search box.
+        if (!inside && !nowhere) {
+            this.videoMode = 'out';
+            return false;
+        }
+        // Behind a consent wall or a dialog over the whole window.
+        const cover = this.windowCover();
+        return !cover || this.composedContains(cover, player) || this.composedContains(player, cover);
+    }
+
+    /**
+     * A key on a page with a video. True when that is all there is to do
+     * with it: the page's, left untouched, or a step in or out.
+     */
+    handleVideoKey(e) {
+        if (!this.userEnabled || this.isExcluded || this.isSuspended || this.isMenuOpen) return false;
+        const plain = !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
+        const arrow = /^Arrow/.test(e.key || '');
+        if (this.videoFillsScreen()) {
+            this.goInVideo('fullscreen');
+            return true;
+        }
+
+        const ring = this.isActiveMode ? this.lastActiveElement : null;
+        const player = this.mainPlayer() || (ring && ring === this.playerFrame ? ring : null);
+        const active = this.deepActiveElement();
+        const mine = !player || !this.videoHasKeys(player, active);
+
+        if (mine) {
+            // What the user did last, for a page whose video changes after it.
+            if (e.key === 'Enter') this.lastAct = Date.now();
+            else if (arrow) this.lastAct = 0;
+            if (!player || !plain) return false;
+            if (e.key === 'Escape') {
+                // A box, a dialog or a menu has its own use for Escape.
+                if (!this.canToggleHandover()) return false;
+                this.enterVideo(player, 'escape');
+                return true;
+            }
+            if (e.key === 'Enter' && ring === player) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                this.enterVideo(player, 'enter');
+                return true;
+            }
+            return false;
+        }
+
+        if (plain && e.key === 'F10') return false;
+        if (plain && e.key === 'Escape') {
+            if (this.closesInPlayer(player)) return true;
+            this.leaveVideo(player);
+            return true;
+        }
+        const inside = this.inPlayer(player, active);
+        // Shift+arrow scrolls or selects while focus is not in the player yet.
+        if (arrow && !plain && !inside && this.videoFresh) return false;
+        if (plain && arrow) {
+            // Gone in by the user, the keys are the site's whatever it does
+            // with them; on a page just opened, that is still to be seen.
+            if (inside || !this.videoFresh) this.hintLeaveVideo(player);
+            else this.tryPageKey(e, player);
+        }
+        return true;
+    }
+
+    /**
+     * An open menu in the player (YouTube's settings), which this Escape
+     * closes. Once each: one that stays open after it must not keep the
+     * user in the video.
+     */
+    closesInPlayer(player) {
+        const open = this.isTrapElement(player) ? null
+            : Array.from(player.querySelectorAll('[role="menu"], [role="listbox"], [role="dialog"]')).find(m => {
+                const r = m.getBoundingClientRect();
+                const style = window.getComputedStyle(m);
+                return r.width > 1 && r.height > 1 && style.visibility !== 'hidden' && parseFloat(style.opacity) > 0.05;
+            });
+        const again = open === this.escapedMenu;
+        this.escapedMenu = open || null;
+        return !!open && !again;
+    }
+
+    /**
+     * An arrow with focus on nothing, on a page just opened. The page may
+     * hear it there (Vimeo seeks), or only with focus in its player: YouTube
+     * puts it there itself, but not every time, and then moves nothing. So
+     * the page gets the key first; when it does nothing with it, the player
+     * gets focus and the same key; and when that does nothing either, the
+     * ring takes the press. No arrow is lost on the way.
+     */
+    tryPageKey(e, player) {
+        if (this.tryingKey || e.repeat) return;
+        const videos = this.isTrapElement(player) ? []
+            : player.tagName === 'VIDEO' ? [player] : Array.from(player.querySelectorAll('video'));
+        const focus = this.deepActiveElement();
+        let heard = false;
+        let free = false;
+        // Loading alone may be the page's own doing, just then: this key is
+        // taken for the video's, and the next one is asked about again.
+        const onVideo = (ev) => {
+            heard = true;
+            if (ev.type === 'seeking' || ev.type === 'volumechange') this.videoFresh = false;
+        };
+        const onWindow = (ev) => {
+            if (ev !== e || ev.defaultPrevented) return;
+            // Nobody took it. The browser is not to scroll for it either:
+            // the player or the ring is about to have it.
+            free = true;
+            ev.preventDefault();
+        };
+        // Vimeo's first press only starts loading the video, and seeks later.
+        const signs = ['seeking', 'volumechange', 'emptied', 'loadstart'];
+        videos.forEach(v => signs.forEach(t => v.addEventListener(t, onVideo)));
+        window.addEventListener('keydown', onWindow);
+        const WAIT_MS = 150;
+        const WAIT_UNLOADED_MS = 400;
+        this.tryingKey = setTimeout(() => {
+            this.tryingKey = null;
+            window.removeEventListener('keydown', onWindow);
+            const ours = this.isEnabled && this.videoMode === 'in';
+            const moved = this.deepActiveElement() !== focus;
+            if (!free || moved) this.videoFresh = false;
+            let used = !free || heard || moved;
+            if (!used && ours) used = this.giveKeyToPlayer(e, player, () => heard);
+            videos.forEach(v => signs.forEach(t => v.removeEventListener(t, onVideo)));
+            LOG.event('video', { move: 'key', used: used });
+            if (used) {
+                this.hintLeaveVideo(player);
+            } else if (ours) {
+                this.videoMode = 'out';
+                this.navigate(e.key);
+            }
+        }, videos.some(v => v.readyState === 0) ? WAIT_UNLOADED_MS : WAIT_MS);
+    }
+
+    /** Focus into the player and the key again, to it. False when it does nothing with it, and focus is taken back. */
+    giveKeyToPlayer(e, player, heard) {
+        const host = this.focusPlayer(player);
+        if (!host) return false;
+        // The browser's own controls, and a frame, only hear a real key: the
+        // next one.
+        if (this.isTrapElement(host) || (host.tagName === 'VIDEO' && host.controls)) return true;
+        const again = new KeyboardEvent('keydown', {
+            key: e.key, code: e.code, keyCode: e.keyCode, which: e.which,
+            bubbles: true, cancelable: true, composed: true
+        });
+        this.replayedKey = again;
+        host.dispatchEvent(again);
+        this.replayedKey = null;
+        if (again.defaultPrevented || heard()) return true;
+        host.blur();
+        return false;
+    }
+
+    /**
+     * Puts focus where the player hears its keys: the box that listens for
+     * them, rather than the button focus was last on, where the space bar
+     * would press it. Null when nothing in the player takes focus.
+     */
+    focusPlayer(player) {
+        let host = this.isTrapElement(player) ? player : null;
+        if (!host) {
+            host = [player, ...player.querySelectorAll('[tabindex], video')].find(node =>
+                (node.hasAttribute('tabindex') || node.controls) && node.getClientRects().length &&
+                (node.tagName === 'VIDEO' || node.querySelector('video')));
+        }
+        if (!host) return null;
+        this.givingFocus = true;
+        try {
+            // Without scrolling: the user may be reading further down.
+            host.focus({ preventScroll: true });
+        } finally {
+            this.givingFocus = false;
+        }
+        return this.inPlayer(player, this.deepActiveElement()) ? host : null;
+    }
+
+    /** The keys are the video's from here: no ring. */
+    goInVideo(why) {
+        const wasIn = this.videoMode === 'in' && !this.isActiveMode;
+        this.videoMode = 'in';
+        this.videoFresh = false;
+        this.videoStole = null;
+        this.isActiveMode = false;
+        if (this.spotlight) this.spotlight.style.display = 'none';
+        if (wasIn) return;
+        this.hideHint();
+        LOG.event('video', { move: 'in', why: why });
+    }
+
+    /** Escape from the page, or Enter on the player: focus goes in, where the page wants it for its keys. */
+    enterVideo(player, why) {
+        const from = this.isActiveMode ? this.lastActiveElement : null;
+        this.videoReturn = from && !this.inPlayer(player, from) ? from : null;
+        this.goInVideo(why);
+
+        this.focusPlayer(player);
+        const active = this.deepActiveElement();
+        if (active && active !== document.body && !this.inPlayer(player, active)) active.blur();
+        this.showToggleCue(false);
+    }
+
+    /** Escape out of the video: the ring goes round it, or back to where it was when the video is out of sight. */
+    leaveVideo(player) {
+        const active = this.deepActiveElement();
+        if (active && this.inPlayer(player, active)) active.blur();
+        this.hideHint();
+        this.videoMode = 'out';
+        this.videoFresh = false;
+        this.userHasActed = true;
+        this.isActiveMode = true;
+        this.lastAct = 0;
+        this.lastArrivalAt = 0;
+
+        const r = player.getBoundingClientRect();
+        const inSight = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0);
+        const back = this.videoReturn;
+        this.videoReturn = null;
+        if (inSight >= Math.min(100, r.height / 4)) {
+            this.steppedTo = player;   // a place to go on from, not one to enter (see firstInside)
+            this.highlight(player);
+        } else if (back && back.isConnected && window.TuiViewRules && window.TuiViewRules.onScreen(this.rectOf(back))) {
+            this.focusElement(back);
+        } else {
+            this.lastActiveElement = null;
+            this.ringNear({ left: 0, right: window.innerWidth, top: 0, bottom: 0 });
+        }
+        LOG.event('video', { move: 'out' });
+        this.showToggleCue(true);
+
+        this.videoExits++;
+        if (this.videoExits <= window.TuiVideoRules.LEARNED_AFTER && chrome.runtime && chrome.runtime.id) {
+            chrome.storage.local.set({ tuiVideoExits: this.videoExits }).catch(() => {});
+        }
+    }
+
+    /**
+     * The way out, on the first arrow in a video: Esc and a ring. Until it
+     * has been used twice, and never for someone who only watches.
+     */
+    hintLeaveVideo(player) {
+        const url = location.pathname + location.search;
+        if (this.videoExits >= window.TuiVideoRules.LEARNED_AFTER || this.hintedVideo === url) return;
+        this.hintedVideo = url;
+        const ring = document.createElement('span');
+        ring.className = 'tui-hint-ring';
+        const color = this.spotlight && this.spotlight.style.getPropertyValue('--tui-ring');
+        if (color) ring.style.setProperty('--tui-ring', color);
+        this.showKeyHint(player.getBoundingClientRect(), 'Press Escape to move around the page', [['Esc']], ring);
+    }
+
+    /** A real click on the video goes in, and one anywhere else goes out. */
+    videoMouse(e) {
+        if (!e.isTrusted || !this.isEnabled) return;
+        this.lastAct = Date.now();
+        const player = this.mainPlayer();
+        if (this.inPlayer(player, e.composedPath()[0])) {
+            this.goInVideo('mouse');
+        } else {
+            if (player) this.videoMode = 'out';
+            this.videoFresh = false;
+        }
+    }
+
+    /**
+     * Focus arrived in the player, and not by the ring. After the user picked
+     * a video it is where they want to be. While the ring is elsewhere on
+     * the page (reading the comments as the next video starts by itself),
+     * the ring keeps its place and gets focus back.
+     */
+    videoFocusIn(e) {
+        if (this.givingFocus || !this.isEnabled) return;
+        const target = e.composedPath()[0];
+        const player = this.mainPlayer();
+        if (!this.inPlayer(player, target) || this.videoMode === 'in') return;
+        const PICKED_WITHIN_MS = 15000;
+        const picked = this.lastAct && Date.now() - this.lastAct < PICKED_WITHIN_MS;
+        const ring = this.lastActiveElement;
+        if (!this.isActiveMode || picked) {
+            this.goInVideo('focus');
+            return;
+        }
+        if (this.tabbed || !ring || !ring.isConnected || this.inPlayer(player, ring) || ring === this.videoStole) return;
+        this.videoStole = target;
+        LOG.event('video', { move: 'kept-out' });
+        setTimeout(() => {
+            if (this.videoStole !== target || this.deepActiveElement() !== target) return;
+            this.givingFocus = true;
+            try { ring.focus({ preventScroll: true }); } finally { this.givingFocus = false; }
+        }, 0);
+    }
+
+    /**
+     * A frame that holds a video, whose keys never reach this page, says that
+     * Escape was pressed in it, or its first arrow. Without this there was
+     * no way out of an embedded player by the keyboard.
+     */
+    handlePlayerFrame(e, leaving) {
+        if (!this.userEnabled || this.isExcluded) return;
+        const frame = this.deepActiveElement();
+        if (!frame || !this.isTrapElement(frame) || frame.contentWindow !== e.source) return;
+        this.playerFrame = frame;
+        this.playerSeen = null;
+        this.videoMode = 'in';
+        if (!leaving) {
+            if (!document.fullscreenElement) this.hintLeaveVideo(frame);
+            return;
+        }
+        if (this.isSuspended) {
+            this.isSuspended = false;
+            this.applyEnabledState();
+        }
+        window.focus();
+        this.leaveVideo(frame);
+    }
+
     /** Whether node is one of the cues (showScrollCue, showToggleCue) or in one. */
     isCue(node) {
         return [this.scrollCue, this.toggleCue].some(cue => cue && (cue === node || cue.contains(node)));
@@ -840,8 +1332,9 @@ class SpatialEngine {
     async loadSettings() {
         const localStorage = await chrome.storage.local.get([
             'tuiEnabled', 'tuiExcludedSites',
-            'tuiRingColor', 'tuiRingWidth', 'tuiRingFill', 'tuiMotion'
+            'tuiRingColor', 'tuiRingWidth', 'tuiRingFill', 'tuiMotion', 'tuiVideoExits'
         ]);
+        this.videoExits = Number(localStorage.tuiVideoExits) || 0;
         this.userEnabled = localStorage.tuiEnabled !== false;
         this.excludedSites = Array.isArray(localStorage.tuiExcludedSites)
             ? localStorage.tuiExcludedSites
@@ -1017,8 +1510,15 @@ class SpatialEngine {
 
     /** el.focus(), without the browser scrolling a box that cuts el (see cutRect). */
     giveFocus(el) {
-        if (this.cutRect(el)) el.focus({ preventScroll: true });
-        else el.focus();
+        // Said to be ours, so a player that gets it is not taken for one the
+        // page put the user in (see videoFocusIn).
+        this.givingFocus = true;
+        try {
+            if (this.cutRect(el)) el.focus({ preventScroll: true });
+            else el.focus();
+        } finally {
+            this.givingFocus = false;
+        }
     }
 
     /**
@@ -1276,6 +1776,9 @@ class SpatialEngine {
     }
 
     handleKeydown(e) {
+        // Ours, on its way to the page's player (see giveKeyToPlayer).
+        if (e === this.replayedKey) return;
+        this.tabbed = e.key === 'Tab';
         // Text mode takes the keys it has a use for, Escape among them: there
         // it leaves the mode rather than handing the keyboard over.
         if (this.textMode) {
@@ -1298,6 +1801,10 @@ class SpatialEngine {
             this.closeContextMenu(e.key);
             return;
         }
+
+        // On a video its own keys work, and Escape goes between it and the
+        // page (see "THE PAGE'S VIDEO").
+        if (this.handleVideoKey(e)) return;
 
         // Escape hands the keyboard back to the page, and takes it again. Read
         // before the enabled check, because once the keyboard is handed over the
@@ -1871,6 +2378,7 @@ class SpatialEngine {
      * A note beside rect, under it or above when there is no room below: key
      * caps, then a mark such as x2. A picture rather than a sentence, so
      * there is nothing to read; label keeps the words for screen readers.
+     * The mark is text or an element.
      * keys is a list of chords, each a list of keys drawn joined.
      */
     showKeyHint(rect, label, keys, mark, press = false) {
@@ -1886,7 +2394,7 @@ class SpatialEngine {
             const tail = document.createElement('span');
             tail.className = 'tui-hint-mark';
             tail.setAttribute('aria-hidden', 'true');
-            tail.textContent = mark;
+            tail.append(mark);
             hint.appendChild(tail);
         }
         document.body.appendChild(hint);
@@ -2312,6 +2820,9 @@ class SpatialEngine {
             }
 
             const active = this.deepActiveElement();
+            // The page's video took focus from the ring by itself: the ring
+            // stays (see videoFocusIn).
+            if (active && active === this.videoStole) return;
             // Check if focus has moved to a new meaningful element
             // A label that stands in for its own tiny control (see the label
             // redirect in focusElement) is where the ring belongs.
@@ -2378,6 +2889,9 @@ class SpatialEngine {
         const firstPress = !this.userHasActed;
         this.userHasActed = true;
         this.isActiveMode = true;
+        this.videoFresh = false;
+        this.videoStole = null;
+        this.videoMode = 'out';
 
         LOG.event('navigate', {
             key: key,
@@ -3898,6 +4412,20 @@ class SpatialEngine {
             return true;
         });
 
+        // The page's video is one stop as a whole, and its buttons are
+        // inside it (see outsidePlayer).
+        const player = this.mainPlayer();
+        if (player) {
+            const place = player.getBoundingClientRect();
+            const rules = window.TuiVideoRules;
+            // Not again as the box inside it that takes focus, or the picture.
+            this.candidates = this.candidates.filter(c => c !== player &&
+                !(this.composedContains(player, c) && (c.tagName === 'VIDEO' || rules.samePlace(c.getBoundingClientRect(), place))));
+            if (!window.TuiViewRules || window.TuiViewRules.withinReach(this.rectOf(player), viewport, this.reachRatio)) {
+                this.candidates.push(player);
+            }
+        }
+
         this.candidatesDirty = false;
         LOG.detail('candidates-refreshed', { count: this.candidates.length });
     }
@@ -3905,6 +4433,7 @@ class SpatialEngine {
     findBestCandidate(currentRect, key, currentEl, mode) {
         // The closest few, for the log; set only when there was a contest.
         this.lastRanking = undefined;
+        const reachable = this.outsidePlayer(currentEl);
         if (!currentRect) {
             // Corner case: No focus. Pick top-left most visible element or first one.
             // If we have no origin, we can't do directional relative navigation effectively.
@@ -3917,7 +4446,7 @@ class SpatialEngine {
             // Without the ones that just refused focus, or a retry picks the
             // same one again.
             const onScreen = window.TuiViewRules
-                ? this.candidates.filter(c => !this.refusedFocus(c) && window.TuiViewRules.onScreen(this.rectOf(c)))
+                ? this.candidates.filter(c => reachable(c) && !this.refusedFocus(c) && window.TuiViewRules.onScreen(this.rectOf(c)))
                 : [];
             // Tested at the middle of the part on screen: a carousel card
             // half past the left edge has its middle off the window, where
@@ -3966,6 +4495,7 @@ class SpatialEngine {
         const focused = this.deepActiveElement();
 
         this.candidates.forEach(cand => {
+            if (!reachable(cand)) return;
             // Staying in the box the ring scrolls in (see stepUntilFocused).
             if (this.keepInside && !this.inScrollBox(this.keepInside, cand)) return;
             // Stepping down out of a bar pinned to the bottom: not back into it.
@@ -4646,6 +5176,17 @@ class SpatialEngine {
 
         LOG.detail('focus-try', { attempt: attempt, el: LOG.describe(el) });
 
+        // The page's video: the ring goes round it and focus stays out, or
+        // the player would have the keys. Enter goes in (see handleVideoKey).
+        if (el === this.mainPlayer()) {
+            this.videoMode = 'out';
+            this.deepActiveElement().blur();
+            this.scrollToReveal(el);
+            this.highlight(el);
+            LOG.event('focus', { result: 'ring-only', el: LOG.describe(el) });
+            return true;
+        }
+
         // 1. Handle Virtual Focus for Trap Elements
         if (this.isTrapElement(el)) {
             // We DO NOT call el.focus() because that surrenders control to the iframe.
@@ -4963,6 +5504,15 @@ class SpatialEngine {
         const back = rules.cameBack(trail, at);
         trail.push(at);
         if (trail.length > rules.BACK_WITHIN) trail.shift();
+        if (at === this.mainPlayer()) {
+            const told = this.toldEnter || (this.toldEnter = new WeakSet());
+            if (told.has(at)) return;
+            told.add(at);
+            // Back and forward rather than a play sign: Enter does not play it.
+            const skip = '\u25C0\uFE0E\u25C0\uFE0E \u25B6\uFE0E\u25B6\uFE0E';
+            this.showKeyHint(this.rectOf(at), 'Press Enter to give the arrows to the video', [['Enter \u21B5']], skip);
+            return;
+        }
         if (viaInside || at._tui_input || this.isTrapElement(at)) return;
         // An open folder is drawn as its row, and ArrowDown goes on into
         // it: no way in to show (see headRect).
@@ -5501,8 +6051,10 @@ class SpatialEngine {
                 [['Esc'], 'Leave a text box']
             ]],
             ['The page’s own keys', [
-                [['Esc'], 'Hand the keyboard to the site, so its shortcuts work (space to play a video)'],
-                [['Esc'], 'Again: take it back and carry on']
+                [['Esc'], 'Hand the keyboard to the site, so its shortcuts work'],
+                [['Esc'], 'Again: take it back and carry on'],
+                [['Esc'], 'On a video, whose arrows are its own: out to the page, and back in from anywhere'],
+                [['Enter'], 'With the ring round a video: go in']
             ]],
             ['Selecting text', [
                 [['Shift+←→'], 'Start, from the text in the ring'],
@@ -5614,7 +6166,9 @@ class SpatialEngine {
  * A page can hold dozens of frames, mostly ads, and keys only ever reach the
  * one with focus. A frame therefore starts its engine on the first arrow key
  * it receives rather than on load. A frame with a video is a player, whose
- * arrows seek and change the volume, and is left alone.
+ * arrows seek and change the volume, and is left alone but for Escape: the
+ * page around it is told, and puts its ring round the frame (see
+ * handlePlayerFrame).
  */
 function isSubframe() {
     try {
@@ -5629,17 +6183,37 @@ if (!isSubframe()) {
     new SpatialEngine();
 } else {
     const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+    const isPlayer = () => !!document.querySelector('video');
+    const tellParent = (message) => {
+        try { window.parent.postMessage(message, '*'); } catch (e) { /* the parent went away */ }
+    };
     const start = () => {
+        if (isPlayer()) return null;
         document.removeEventListener('keydown', startOnFirstArrow, true);
         window.removeEventListener('message', startOnEntry);
-        if (document.querySelector('video')) return null;
+        window.removeEventListener('message', passUp);
         return new SpatialEngine({ subframe: true });
     };
     const startOnFirstArrow = (e) => {
+        const plain = !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
+        if (plain && isPlayer() && !document.fullscreenElement) {
+            // An open menu in the player closes on it first.
+            const at = document.activeElement;
+            const inMenu = at && at.closest && at.closest('[role="menu"], [role="listbox"], [role="dialog"]');
+            if (e.key === 'Escape' && !inMenu) tellParent({ tuiVideoExit: true });
+            else if (ARROWS.has(e.key)) tellParent({ tuiVideoKey: true });
+        }
         if (!ARROWS.has(e.key)) return;
         const engine = start();
         // The engine's own listener was not there for this key yet.
         if (engine && engine.spotlight) engine.handleKeydown(e);
+    };
+    // A player in a frame of this frame (an embed is often two deep).
+    const passUp = (e) => {
+        const at = document.activeElement;
+        if (!e.data || typeof e.data !== 'object' || !at || at.contentWindow !== e.source) return;
+        if ('tuiVideoExit' in e.data) tellParent({ tuiVideoExit: true });
+        else if ('tuiVideoKey' in e.data) tellParent({ tuiVideoKey: true });
     };
     // Or when the parent's ring steps into this frame (offerFrameEntry),
     // which has had no key yet to start it.
@@ -5650,4 +6224,5 @@ if (!isSubframe()) {
     };
     document.addEventListener('keydown', startOnFirstArrow, true);
     window.addEventListener('message', startOnEntry);
+    window.addEventListener('message', passUp);
 }

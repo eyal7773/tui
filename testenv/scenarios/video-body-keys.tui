@@ -1,0 +1,13 @@
+# Nothing in the player takes focus as the page loads, and the page itself hears the arrows: they stay its own.
+pages/video-page.html
+eval:setTimeout(() => { location.search = '?listen=body'; }, 0)
+wait:800
+wait:300
+key:ArrowDown*2
+wait:200
+expect-no-ring
+eval:(() => { const v = document.querySelector('video').volume; if (Math.abs(v - 0.8) > 0.01) throw new Error('volume ' + v); return v; })()
+key:Escape
+expect-ring:css=#player
+key:ArrowDown
+expect:css=#like

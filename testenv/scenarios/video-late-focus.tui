@@ -1,0 +1,11 @@
+# The player hears its arrows only with focus in it, and nothing put focus there (YouTube, now and then,
+# when the video starts by itself): the first arrow still moves the video, and no ring shows.
+pages/video-page.html
+eval:document.activeElement.blur()
+key:ArrowRight
+wait:700
+expect-no-ring
+key:ArrowRight
+eval:said('ArrowRight,ArrowRight')
+key:Escape
+expect-ring:css=#player

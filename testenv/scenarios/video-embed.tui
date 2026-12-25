@@ -1,0 +1,18 @@
+# Out of an embedded player with Esc, which never reached the page before: the ring goes round its frame.
+pages/video-embed.html
+wait:300
+key:ArrowDown*2
+expect-ring:css=#player
+key:Enter
+wait:200
+expect-no-ring
+key:Tab
+key:ArrowRight
+expect-no-ring
+key:Escape
+wait:300
+expect-ring:css=#player
+key:ArrowDown
+expect:css=#below
+key:ArrowUp
+expect-ring:css=#player

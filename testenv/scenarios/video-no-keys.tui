@@ -1,0 +1,26 @@
+# A page with a video that does nothing with the arrows: the ring takes the first press, and the page does not scroll.
+pages/video-page.html
+eval:setTimeout(() => { location.search = '?listen=none'; }, 0)
+wait:800
+wait:300
+key:ArrowDown
+wait:300
+expect:css=#home
+eval:(() => { if (scrollY) throw new Error('scrolled'); return 'still'; })()
+key:ArrowDown
+expect-ring:css=#player
+# Esc still hands the keyboard over there: the arrows then do nothing but what the page has them do.
+key:Escape
+expect-no-ring
+key:ArrowRight
+wait:600
+expect-no-ring
+key:Escape
+expect-ring:css=#player
+# On a page just opened Shift+ArrowDown scrolls, as anywhere.
+eval:setTimeout(() => location.reload(), 0)
+wait:800
+eval:scrollTo(0, 0)
+key:Shift+ArrowDown*3
+wait:300
+eval:(() => { if (scrollY < 80) throw new Error('did not scroll: ' + scrollY); return scrollY; })()

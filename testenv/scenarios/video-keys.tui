@@ -1,0 +1,50 @@
+# On a page that plays a video the arrows are the player's, with no ring. Esc steps out to a ring round
+# the whole player and Esc or Enter goes back in; its buttons are inside it, reached with Ctrl+ArrowDown.
+pages/video-page.html
+wait:300
+key:ArrowRight*2
+key:ArrowDown
+key:Space
+expect-no-ring
+eval:said('ArrowRight,ArrowRight,ArrowDown, ')
+eval:(() => { const h = document.getElementById('tui-hint'); if (!h) throw new Error('no hint of the way out'); const p = document.getElementById('player').getBoundingClientRect(); if (h.getBoundingClientRect().top < p.bottom && h.getBoundingClientRect().bottom > p.top) throw new Error('the hint is over the picture'); return h.getAttribute('aria-label'); })()
+shot:video-hint
+key:Escape
+wait:300
+expect-ring:css=#player
+shot:video-ring
+key:ArrowDown
+expect:css=#like
+key:ArrowUp
+expect-ring:css=#player
+eval:said('Escape')
+# On past it to the header, and back to it from beside it.
+key:ArrowUp
+expect-not:css=#play
+expect-not:css=#mute
+key:ArrowDown
+expect-ring:css=#player
+key:ArrowRight
+expect:css=#more1
+key:ArrowLeft
+expect-ring:css=#player
+key:Enter
+expect-no-ring
+key:ArrowLeft
+eval:said('ArrowLeft')
+# In among the player's buttons.
+key:Escape
+key:Control+ArrowDown
+expect:css=#play
+key:ArrowRight
+expect:css=#mute
+key:Control+ArrowUp
+expect-ring:css=#player
+# An open menu in the player closes first.
+key:Escape
+eval:(() => { did.length = 0; document.getElementById('menu').hidden = false; })()
+key:Escape
+expect-no-ring
+key:Escape
+expect-ring:css=#player
+eval:said('Escape,Escape')

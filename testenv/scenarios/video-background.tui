@@ -1,0 +1,6 @@
+# A silent video behind a heading is decoration: the arrows are the ring's from the first press.
+pages/video-many.html
+key:ArrowDown
+expect:css=#start
+key:ArrowDown
+expect:css=#learn

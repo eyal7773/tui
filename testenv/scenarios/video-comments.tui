@@ -1,0 +1,37 @@
+# Reading below a video: Esc gives it the arrows without moving the page, and Esc comes back to the same
+# place. A video the user picks starts with its own arrows; one that starts by itself leaves the ring alone.
+pages/video-page.html
+wait:300
+key:Escape
+start:css=#comment1
+key:ArrowDown
+expect:css=#comment2
+wait:300
+eval:window.y = scrollY
+key:Escape
+expect-no-ring
+key:ArrowRight
+eval:(() => { if (scrollY !== window.y) throw new Error('the page moved'); return said('Escape,ArrowRight'); })()
+key:Escape
+expect:css=#comment2
+eval:(() => { if (Math.abs(scrollY - window.y) > 2) throw new Error('the page moved'); did.length = 0; next(); })()
+wait:600
+expect:css=#comment2
+key:ArrowUp
+expect:css=#comment1
+eval:said('video 3')
+eval:scrollTo(0, 0)
+start:css=#more1
+key:ArrowDown
+expect:css=#more2
+key:Enter
+wait:800
+expect-no-ring
+key:ArrowRight
+eval:said('video 2,ArrowRight')
+# Its search box is a text box as always.
+click:css=#search
+type:ab
+key:ArrowLeft
+expect-no-ring
+eval:(() => { const s = document.getElementById('search'); if (s.selectionStart !== 1) throw new Error('the caret did not move'); return said(''); })()

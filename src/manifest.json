@@ -30,6 +30,7 @@
         "target-rules.js",
         "text-rules.js",
         "inside-rules.js",
+        "video-rules.js",
         "tui-log.js",
         "engine.js"
       ],

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- A page that plays one video, built like the big video sites: a player that takes focus as the
+     page loads and hears its arrows only then, with buttons over the picture; a title and buttons
+     under it, more videos beside it, comments further down. window.did lists what the player heard.
+     ?listen=body: nothing takes focus and the page hears the arrows itself, moving the volume.
+     ?listen=none: nothing takes focus and nobody hears them.
+     ?next: a new video starts by itself, as after the last one ended, on calling next(). -->
+<meta charset="utf-8">
+<title>One video</title>
+<style>
+  body { margin: 0; font: 16px sans-serif; }
+  header { height: 56px; display: flex; gap: 40px; align-items: center; padding: 0 20px; }
+  main { display: flex; gap: 20px; padding: 0 20px; }
+  #player { position: relative; width: 900px; height: 506px; background: #000; overflow: hidden; }
+  #holder { height: 0; }
+  video { position: absolute; left: 150px; top: 0; width: 600px; height: 506px; background: #246; }
+  #bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; padding: 8px; }
+  #menu { position: absolute; right: 10px; bottom: 50px; background: #eee; padding: 10px; }
+  aside a { display: block; height: 90px; width: 300px; background: #ddd; margin-bottom: 10px; }
+  #comments { margin-top: 900px; padding: 20px; height: 1200px; }
+</style>
+<header><a id="home" href="#home">Home</a><input id="search" aria-label="Search"></header>
+<main>
+  <div>
+    <div id="outer"><div id="player" tabindex="-1" aria-label="Player">
+      <div id="holder"><video></video></div>
+      <div id="menu" role="menu" hidden><button role="menuitem">Quality</button></div>
+      <div id="bar"><button id="play">Play</button><button id="mute">Mute</button><button id="settings">Settings</button></div>
+    </div></div>
+    <h2>One video</h2>
+    <button id="like">Like</button> <button id="share">Share</button>
+    <div id="comments"><a id="comment1" href="#c1">First comment</a><p><a id="comment2" href="#c2">Second comment</a></p></div>
+  </div>
+  <aside><a id="more1" href="#1">More 1</a><a id="more2" href="#2">More 2</a><a id="more3" href="#3">More 3</a></aside>
+</main>
+<script>
+  window.did = [];
+  const player = document.getElementById('player');
+  const listen = new URLSearchParams(location.search).get('listen') || 'player';
+  const menu = document.getElementById('menu');
+  if (listen === 'player') {
+    player.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { if (!menu.hidden) menu.hidden = true; did.push('Escape'); return; }
+      did.push(e.key);
+      if (e.key === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else player.requestFullscreen(); }
+      if (/^Arrow/.test(e.key) || e.key === ' ') e.preventDefault();
+    });
+    player.focus();
+  } else if (listen === 'body') {
+    // Heard with nothing prevented, and only the volume to tell it by.
+    document.addEventListener('keydown', (e) => {
+      const v = document.querySelector('video');
+      if (e.key === 'ArrowDown') v.volume = Math.max(0, v.volume - 0.1);
+      if (e.key === 'ArrowUp') v.volume = Math.min(1, v.volume + 0.1);
+    });
+  }
+  const go = (n) => { history.pushState(null, '', '?video=' + n + '&listen=' + listen); did.push('video ' + n); player.focus({ preventScroll: true }); };
+  document.getElementById('more2').addEventListener('click', (e) => { e.preventDefault(); setTimeout(() => go(2), 200); });
+  window.next = () => go(3);
+  window.said = (want) => { const got = did.join(); if (got !== want) throw new Error('the player heard "' + got + '", not "' + want + '"'); did.length = 0; return got || 'nothing'; };
+</script>
+</html>

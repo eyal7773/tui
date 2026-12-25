@@ -565,6 +565,9 @@ async function main() {
         state.sw = sw;
         // Admin mode is what the popup's switch sets; it makes the log verbose and prints it.
         await sw.evaluate((on) => chrome.storage.session.set({ tuiAdminMode: on }), opts.debug);
+        // Learned across pages, so a run that comes after others would not
+        // show the hint of the way out of a video.
+        await sw.evaluate(() => chrome.storage.local.remove('tuiVideoExits'));
         console.log(`TUI Navigator ${version} from ${EXT}\nopen ${url}` +
             (archive ? ` (replayed from ${archive.parts.size} saved parts)` : ''));
 

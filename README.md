@@ -231,18 +231,50 @@ behaves exactly as before.
 **The keys work inside a frame that has taken focus**, such as The Guardian's
 cookie-consent dialog. The extension runs in every frame, but a frame only
 starts navigating on the first arrow key it receives, and a frame that holds a
-video keeps its own arrow keys for seeking.
+video keeps its own arrow keys for seeking (see Videos).
 
 **Enter steps into a frame the ring is on**, and an arrow with nothing further
 that way inside it steps back out to the page, carrying on in the same
 direction.
 
+## Videos
+
+**On a page that plays a video, the arrows are the video's.** A YouTube watch
+page opens with no ring, and every key seeks, changes the volume or does
+whatever else the site has it do, as without the extension. The video works
+like a text box:
+
+| Key | In the video | On the page |
+| :--- | :--- | :--- |
+| **Arrows** and every other key | The site's | The ring's, as anywhere |
+| **Esc** | Out: the ring goes round the whole player, and the arrows go on from there | Back into the video from anywhere, without scrolling |
+| **Enter**, with the ring round the player | | Into the video |
+| **Ctrl+↓**, with the ring round the player | | In among its buttons, such as Skip ad |
+
+When the video is scrolled out of sight, Escape out of it returns the ring to
+where it was, in the comments, say. The first arrow in a video shows an
+Esc key and a small ring under it, until that way out has been used twice. In
+full screen everything is the site's, Escape too.
+
+A video picked with Enter starts with its own keys; one that starts by itself
+while the ring is elsewhere leaves the ring there. On a page that has not put
+focus in its player, the site hears the first arrow, then the player does, and if
+neither does anything with it the ring takes the press, so a page whose video has no
+keys works as before.
+
+This is for the one video a page is about: a large one, starting in the first
+screen. A feed, a preview, a silent background and a small embed in an article
+are stepped through as before. An embedded player is entered with Enter, and Esc
+now leaves it too.
+
+`src/video-rules.js` holds the decision as pure functions over rectangles.
+
 ## Handing the keyboard back
 
 Spatial navigation works by moving real focus, and a site that routes its own
-shortcuts by focus loses them while the ring is holding one of its links. On a
-YouTube watch page, for example, space stops playing and pausing the video once
-you start moving around.
+shortcuts by focus loses them while the ring is holding one of its links. (On a
+page that plays a video, Esc goes between the video and the page instead: see
+Videos.)
 
 **Esc hands the keyboard back.** The ring disappears, focus is released, and the
 extension stops intercepting anything, so every shortcut the site defines behaves

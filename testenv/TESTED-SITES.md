@@ -66,6 +66,10 @@ and a recheck.
 | ynet | ynet.co.il | Inline link wrapping a lead photo | ynet-photo-link | 53b9229 |
 | YouTube | youtube.com | Sidebar entries inside `tabindex=-1` links; "Continue watching?" dialog with one button, focused by the page: the arrows enter it (report zip + local page) | youtube-sidebar, dialog-one-button | 3e98875, 6f1381f |
 | YouTube | youtube.com home page (report zip + local page) | ArrowDown from a filter chip reaches the video below its tall thumbnail, not the pinned side menu beside it; ArrowUp comes back to the chip | pinned-column-beside | the commit adding pinned-column-beside |
+| YouTube | youtube.com/watch, a watch page and search results | The arrows are the player's with no ring, also when the page left focus on nothing; Esc to a ring round the player and back; title, header and side list from it; Ctrl+ArrowDown to its buttons; a video picked from the results or the side list starts with its own arrows | video-keys, video-comments, video-late-focus (local pages) | the commit adding video-keys |
+| Vimeo | vimeo.com, a video's page | Focus on nothing and the page hears the arrows itself: they seek and set the volume; Esc out and back in | video-body-keys (local page) | the commit adding video-keys |
+| Dailymotion | dailymotion.com, a video's page | The player is a frame that has focus on load: Esc out of it, which nothing did before, the page around it, Esc back in | video-embed (local page) | the commit adding video-keys |
+| TED | ted.com, a talk's page | The cookie bar first, then the talk's player as one stop; Esc in and out while its video loads | video-keys (local page) | the commit adding video-keys |
 | Yahoo | yahoo.com (report zip + live page + local page) | Enter on the header's "More" button opens its menu, which opens on hover and ignores a click; ArrowDown then steps into the menu | hover-menu | the commit adding hover-menu |
 
 ## Surveyed
