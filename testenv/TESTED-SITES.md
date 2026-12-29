@@ -347,6 +347,7 @@ Etsy, Yelp, Ars Technica, NIH (Cloudflare check), Al Jazeera (connection timed o
 | Fox News | ArrowDown staying in its column across gaps between stories | 8747745 |
 | Wikipedia | Shift+ArrowDown scrolling the article 40px a press, the ring staying on the main menu button | the commit adding Shift+arrow scrolling |
 | ynet, Wikipedia, CNN, YouTube, GitHub | The Shift+arrow scroll cue drawn by the right edge in the ring's colour, page CSS not changing it (YouTube logged out has nothing to scroll: the bump); the Esc switch on Wikipedia and ynet | the commit adding the scroll and Esc cues |
+| Wikipedia (en, he), GitHub (repository, pull request files), YouTube, MDN, BBC, ynet, Hacker News | F10 > Go to…: the parts and headings listed, End and Enter to the last one, an arrow on from there, Esc back to the same scroll. Hacker News marks only its search box. Stack Overflow showed a bot check | the commit adding places |
 | Google, Amazon, Wikipedia | Search box reached by arrows: the plain ring on arrival, the ring hugging the box after Enter and while typing, plain again after Esc (ASOS, the box the page focuses itself, answers Access Denied: covered by edit-look) | the commit adding the in-a-box ring |
 | Gemini | ArrowRight from the chat box's row does not climb to the buttons in the top-right corner: Right stays on its row by design; ArrowUp to the top row, then Right, reaches them | - |
 | Google Search | Edge-to-edge related-search chips | f135756 |
@@ -376,4 +377,4 @@ Etsy, Yelp, Ars Technica, NIH (Cloudflare check), Al Jazeera (connection timed o
 
 modal-over-page, fixed-frame-over-page, select-text, select-text-menu,
 report-log, stretched-link, shift-scroll, restyled-pointer, cues, menu-order, edit-look, escape-pulled-box,
-context-menu, go-inside.
+context-menu, go-inside, places.

@@ -1,0 +1,65 @@
+# F10 > Go to… lists the page's parts and headings. Opening it moves nothing; the arrows look, Enter goes and the arrows carry on from there, Esc puts the page and the ring back, typing finds, and Search and Write are gone into.
+pages/places.html
+start:css=#home
+key:ArrowDown
+expect:css=#first
+key:F10
+key:Enter
+eval:check(rows() === 'Top of page | Main content | Search | Write | Navigation | Footer | Baking bread | Flour | Water | Ovens | Notes', rows())
+eval:check(scrollY === 0 && at() === 'Top of page', 'opened at ' + at() + ', scroll ' + scrollY)
+shot:places
+eval:keys = 0
+key:f
+key:l
+key:o
+wait:600
+eval:check(rows() === 'Flour' && scrollY > 300, rows() + ', scroll ' + scrollY)
+shot:places-look
+key:Escape
+eval:check(scrollY === 0 && !document.getElementById('tui-places') && keys === 0, 'back, scroll ' + scrollY + ', keys heard ' + keys)
+expect-ring:css=#first
+key:F10
+key:Enter
+key:w
+key:a
+key:t
+key:Enter
+expect-ring:css=#water
+key:ArrowDown
+expect:css=#story-link
+key:F10
+key:Enter
+eval:check(at() === 'Ovens', 'opens on the heading being read: ' + at())
+key:Escape
+expect-ring:css=#story-link
+key:F10
+key:Enter
+key:Home
+key:ArrowDown*3
+key:Enter
+type:hello
+eval:check(document.getElementById('note').value === 'hello', 'typed: ' + document.getElementById('note').value)
+key:Escape
+key:F10
+key:Enter
+key:Home
+key:ArrowDown*2
+key:Enter
+type:rye
+eval:check(document.getElementById('find').value === 'rye', 'searched: ' + document.getElementById('find').value)
+key:Escape
+key:F10
+key:Enter
+key:Home
+key:ArrowDown*5
+key:Enter
+expect:css=#about
+key:Shift+ArrowUp
+wait:500
+eval:window.was = scrollY
+key:F10
+key:Enter
+key:Home
+key:Escape
+wait:500
+eval:check(scrollY === window.was, 'back while still scrolling: ' + window.was + ', ' + scrollY)

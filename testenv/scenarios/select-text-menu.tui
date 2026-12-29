@@ -2,7 +2,7 @@
 # keeps up with a scroll, and Tab leaves text mode.
 pages/select-text.html
 key:F10
-key:ArrowDown*2
+key:ArrowDown*3
 key:Enter
 eval:(() => { const n = getSelection().focusNode; if (!document.getElementById('tui-text-badge')) throw new Error('not in text mode'); if (!n || n.parentElement.id !== 'title') throw new Error('caret in ' + (n && n.parentElement.id)); return 'in #title'; })()
 eval:(() => { window.scrollBy(0, 30); return scrollY; })()

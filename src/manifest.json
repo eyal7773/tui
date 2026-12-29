@@ -32,6 +32,8 @@
         "inside-rules.js",
         "video-rules.js",
         "tui-log.js",
+        "places-rules.js",
+        "places.js",
         "engine.js"
       ],
       "css": [

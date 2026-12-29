@@ -590,3 +590,182 @@
 #tui-toggle-cue.tui-switch-on .tui-switch-knob {
   transform: translateX(18px);
 }
+
+/* F10 > Go to…: the page's parts and headings, in the menu's place and
+   colours (see places.js). The page stays in view beside it, so it is no
+   wider than a heading needs. On a page written right to left it stands on
+   the left, off the start of the lines. The page's own rules for div and
+   span must not reach in. */
+#tui-places,
+#tui-places * {
+  all: unset;
+  box-sizing: border-box;
+}
+
+#tui-places {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 2147483647;
+  display: flex;
+  flex-direction: column;
+  width: min(320px, calc(100vw - 40px));
+  max-height: min(70vh, 560px);
+  background: #2d2d2d;
+  color: #f2f2f2;
+  border: 1px solid #444;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  font: 14px/1.4 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  direction: ltr;
+  text-align: left;
+  overflow: hidden;
+  cursor: default;
+  user-select: none;
+}
+
+#tui-places.tui-places-left {
+  right: auto;
+  left: 20px;
+}
+
+#tui-places .tui-places-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex: none;
+  padding: 10px 15px;
+  background: #1a1a1a;
+  border-bottom: 1px solid #444;
+}
+
+#tui-places .tui-places-title {
+  flex: none;
+  font-weight: bold;
+}
+
+#tui-places .tui-places-query {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+  text-align: left;
+  color: #fff;
+}
+
+#tui-places .tui-places-query.tui-places-empty {
+  color: #999;
+}
+
+#tui-places .tui-places-body {
+  position: relative;
+  display: block;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 4px 0 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+#tui-places .tui-places-group {
+  display: block;
+  padding: 10px 15px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #4fc3f7;
+}
+
+#tui-places .tui-places-row {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 15px 6px calc(20px + var(--tui-depth, 0) * 16px);
+  cursor: pointer;
+}
+
+#tui-places .tui-places-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+#tui-places .tui-places-detail {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  font-size: 12px;
+  color: #aaa;
+}
+
+#tui-places .tui-places-selected {
+  background: #0069b4;
+  color: #fff;
+}
+
+#tui-places .tui-places-selected .tui-places-detail {
+  color: #dcecf8;
+}
+
+/* The heading being read. */
+#tui-places .tui-places-here::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: var(--tui-ring, #00ff00);
+}
+
+#tui-places .tui-places-none {
+  display: block;
+  padding: 16px 15px;
+  color: #ccc;
+}
+
+#tui-places .tui-places-more,
+#tui-places .tui-places-footer {
+  display: block;
+  flex: none;
+  padding: 8px 15px;
+  font-size: 12px;
+  color: #aaa;
+  background: #1a1a1a;
+  border-top: 1px solid #444;
+}
+
+#tui-places .tui-places-more:empty {
+  display: none;
+}
+
+/* The place on the page the list is at. */
+#tui-place-mark {
+  position: fixed !important;
+  z-index: 2147483646 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  box-sizing: border-box !important;
+  pointer-events: none !important;
+  outline: var(--tui-ring-width, 3px) solid var(--tui-ring, #00ff00) !important;
+  outline-offset: 2px !important;
+  border-radius: 2px !important;
+  background: var(--tui-ring-wash, rgba(0, 255, 0, 0.1)) !important;
+  visibility: hidden;
+}
+
+#tui-place-mark.tui-cue-visible {
+  visibility: visible;
+}

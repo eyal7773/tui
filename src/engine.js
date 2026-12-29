@@ -101,6 +101,7 @@ class SpatialEngine {
         this.menuContainer = null;
         this.menuItems = [];
         this.selectedMenuIndex = -1;
+        this.places = window.TuiPlaces ? new window.TuiPlaces(this) : null; // F10 > Go to… (see places.js)
 
         // Initialize
         if (document.readyState === 'loading') {
@@ -663,6 +664,7 @@ class SpatialEngine {
             this.isActiveMode = false;
             this.hideRingAway();
             if (this.isMenuOpen) this.closeMenu();
+            if (this.places) this.places.close();
             this.exitTextMode(false);
         } else if (this.ringFade) {
             // Back on before the ring had faded: it stays hidden until an
@@ -1182,7 +1184,8 @@ class SpatialEngine {
 
     /** Whether node is one of the cues (showScrollCue, showToggleCue) or in one. */
     isCue(node) {
-        return [this.scrollCue, this.toggleCue].some(cue => cue && (cue === node || cue.contains(node)));
+        const places = this.places || {};
+        return [this.scrollCue, this.toggleCue, places.mark, places.panel].some(cue => cue && (cue === node || cue.contains(node)));
     }
 
     /**
@@ -1801,6 +1804,12 @@ class SpatialEngine {
                     this.updateCaret();
                     return;
                 }
+                // The frame round the place being looked at stands in for the
+                // ring as well.
+                if (this.places && this.places.isOpen) {
+                    this.places.draw();
+                    return;
+                }
                 // A menu that closed gives the ring back to its button.
                 this.heldItem();
                 // Only update visual position if we are in "Active Mode" and have a target
@@ -1828,6 +1837,12 @@ class SpatialEngine {
         // there it closes the window rather than handing the keyboard over.
         if (this.isHelpOpen) {
             this.handleHelpKey(e);
+            return;
+        }
+
+        // So does the list of places.
+        if (this.places && this.places.isOpen) {
+            this.places.handleKey(e);
             return;
         }
 
@@ -2825,6 +2840,8 @@ class SpatialEngine {
             // The mouse selects for itself; a caret left behind would only
             // fight it.
             this.exitTextMode(false);
+            // Nor is the list of places left open (its own clicks stay in it).
+            if (this.places) this.places.close();
             // A click closes a right-click menu, or is in it.
             this.endContextMenu();
             this.isActiveMode = false;
@@ -5937,6 +5954,7 @@ class SpatialEngine {
         // round from the first item. The line is no item, so the arrows
         // pass over it.
         for (const [action, label] of [
+            ['places', 'Go to…'],
             ['duplicate', 'Duplicate page'],
             ['back', 'Go to previous page'],
             ['select-text', 'Select text'],
@@ -5993,6 +6011,7 @@ class SpatialEngine {
     openMenu() {
         if (!this.menuContainer) return;
         this.isMenuOpen = true;
+        this.activeBeforeMenu = this.isActiveMode;
         this.menuContainer.classList.add('tui-menu-visible');
         this.selectedMenuIndex = 0; // Select first item by default
         this.updateMenuSelection();
@@ -6047,6 +6066,8 @@ class SpatialEngine {
             // Background asks the top frame for its log and opens the report
             // window, which shows the user all of it before anything is saved.
             this.safeSendMessage({ type: 'OPEN_REPORT' });
+        } else if (action === 'places') {
+            if (this.places) this.places.open(this.activeBeforeMenu);
         } else if (action === 'duplicate') {
             window.open(window.location.href, '_blank');
         } else if (action === 'back') {
@@ -6123,8 +6144,14 @@ class SpatialEngine {
                 [['Esc'], 'Leave text mode']
             ]],
             ['Menu', [
-                [['F10'], 'Open the menu: duplicate the page, go back, select text, these keys, report a problem'],
+                [['F10'], 'Open the menu: go to a part of the page, duplicate the page, go back, select text, these keys, report a problem'],
                 [['Esc'], 'Close it']
+            ]],
+            ['Going far', [
+                [['F10 Enter'], 'List the page’s parts and headings'],
+                [['↑', '↓'], 'Look at each one. Type to find one'],
+                [['Enter'], 'Go there. On Search and Write: go in, to type'],
+                [['Esc'], 'Back to where you were']
             ]]
         ];
 

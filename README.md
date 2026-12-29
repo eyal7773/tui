@@ -168,6 +168,29 @@ nudges the way it went, and stays while the key is held. With nothing left to
 scroll it bumps into a bar instead, so a press at the end of the page is still
 seen to have been heard.
 
+## Going far on a page
+
+**F10, then Enter, lists the parts of the page**: the top, the main content, the
+search box, the box to write in, the navigation, named lists (chats, files, mail), the
+sidebar and the footer, then the headings down to level 3.
+
+| Key | In the list |
+| :--- | :--- |
+| **↑ / ↓** | Look at the next part: the page scrolls to it and a frame marks it |
+| **Home / End**, **Page Up / Down** | Either end, or eight at a time |
+| Typing | Keeps the parts whose name holds every word typed |
+| **Enter** | Go there. On Search and Write, straight into the box |
+| **Esc** | Back: the page and the ring as they were |
+
+It opens on the heading being read, marked with a dot, and the page does not move
+until the first arrow. With more than 20 headings the deepest levels are left out until
+something is typed. With a dialog open, only the dialog's parts are listed.
+
+Only what a page says about itself is used (tags, roles, labels), so a page that marks
+none of its parts has a short list or an empty one. Parts inside an iframe are not
+listed, nor what the page has not loaded yet. `src/places-rules.js` holds what counts as
+a place, `src/places.js` the list itself.
+
 ## Selecting text
 
 **Shift+← and Shift+→ select text.** They start text mode from the text under the ring
@@ -515,7 +538,7 @@ not have it can be excluded (see Excluded sites).
 | **Shift + ↑ / ↓** | Scroll, the ring stays put (see below) |
 | **Shift + ← / →** | Select text (see below) |
 | **Esc** | Leave a text box, or hand the keyboard back to the page |
-| **F10** | The menu: duplicate the page, go back, select text, keyboard shortcuts, report a problem |
+| **F10** | The menu: go to a part of the page (see below), duplicate the page, go back, select text, keyboard shortcuts, report a problem |
 
 ### The popup
 Click the extension icon for:

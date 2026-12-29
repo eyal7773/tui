@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Places on a page</title>
+<style>
+  body { margin: 0; font: 16px sans-serif; }
+  header { display: flex; gap: 20px; padding: 16px; }
+  main { padding: 16px; width: 700px; }
+  p { height: 700px; margin: 8px 0; }
+  textarea { width: 500px; height: 80px; }
+  /* Rules that would wreck the list if they reached in. */
+  div { letter-spacing: 1px; }
+  span { font-size: 30px; padding: 9px; }
+</style>
+</head>
+<body>
+  <header>
+    <nav aria-label="Site"><a href="#a" id="home">Home</a> <a href="#b">Recipes</a></nav>
+    <form role="search"><input id="find" type="search" aria-label="Find"></form>
+  </header>
+  <main>
+    <h1 id="title">Baking bread</h1><p><a id="first" href="#c">A first link</a></p>
+    <h2 id="flour">Flour</h2><p></p>
+    <h2 id="water">Water</h2><p></p>
+    <h2 id="story"><a id="story-link" href="#d">Ovens</a></h2><p></p>
+    <h2 id="notes">Notes</h2>
+    <textarea id="note" placeholder="Leave a note"></textarea>
+    <button id="post">Post</button>
+  </main>
+  <footer><a id="about" href="#e">About</a><h2>Not listed</h2></footer>
+  <script>
+    let keys = 0;
+    document.addEventListener('keydown', () => { keys++; });
+    function rows() { return Array.from(document.querySelectorAll('#tui-places .tui-places-name')).map(n => n.textContent).join(' | '); }
+    function at() { const s = document.querySelector('#tui-places .tui-places-selected .tui-places-name'); return s && s.textContent; }
+    function check(ok, what) { if (!ok) throw new Error(what); return what; }
+  </script>
+</body>
+</html>
