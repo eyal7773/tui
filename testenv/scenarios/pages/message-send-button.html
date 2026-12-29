@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A message box with a Send button out of the tab order</title>
+<style>
+  body { margin: 0; font: 14px sans-serif; }
+  button { width: 40px; height: 40px; padding: 0; cursor: pointer; }
+  .composer { position: absolute; left: 300px; top: 400px; width: 700px; height: 104px; border: 1px solid #ccc; }
+  .composer > * { position: absolute; }
+  .text { left: 48px; top: 4px; width: 556px; height: 96px; }
+  #grow { right: 4px; top: 4px; }
+  .tools { right: 48px; bottom: 4px; display: flex; }
+  .send-box { right: 4px; bottom: 4px; }
+  .pick { position: absolute; left: 300px; top: 100px; display: flex; }
+  .pick input { width: 300px; height: 36px; }
+</style>
+</head>
+<body>
+  <!-- A one-line input's own arrow is a helper, and stays out of the way. -->
+  <div class="pick"><input id="city" aria-label="City"><span><button id="city-arrow" tabindex="-1" aria-label="Open">v</button></span></div>
+  <div class="composer">
+    <div class="text" id="text" contenteditable="true" role="textbox" aria-label="Message">See you at noon</div>
+    <button id="grow" aria-label="Expand">^</button>
+    <div class="tools"><button id="emoji" tabindex="-1" aria-label="Emoji">:)</button><button hidden tabindex="-1" aria-label="Gift">*</button></div>
+    <div class="send-box"><button id="send" tabindex="-1" aria-label="Send" onclick="document.title='sent'">&gt;</button></div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,11 @@
+# ArrowDown from a closed file reaches the next file's header, not its first line, and ArrowUp comes back through it: the header is position sticky, but until it is stuck it is plain content.
+pages/sticky-file-headers.html
+start:css=#open-1
+key:ArrowDown
+expect:css=#open-2
+key:ArrowDown
+expect:css=#line-1
+key:ArrowUp
+expect:css=#open-2
+key:ArrowUp
+expect:css=#open-1

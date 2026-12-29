@@ -1,0 +1,14 @@
+# The arrows reach a message box's Send button, which the page keeps out of the tab order in a box of its own, and Enter presses it. A dropdown's own arrow button is still passed over.
+pages/message-send-button.html
+start:css=#grow
+key:ArrowDown
+expect:css=#send
+key:ArrowLeft
+expect:css=#emoji
+key:ArrowRight
+expect:css=#send
+key:Enter
+eval:(() => { if (document.title !== 'sent') throw new Error('not pressed'); return 'sent'; })()
+start:css=#city
+key:ArrowRight
+expect-not:css=#city-arrow

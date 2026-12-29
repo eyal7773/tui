@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Files with sticky headers</title>
+<style>
+  body { margin: 0; font: 14px sans-serif; }
+  .intro { height: 200px; }
+  /* No border: a closed file is exactly as tall as its header, which then cannot stick. */
+  .file { margin: 0 32px 16px; }
+  .head { position: sticky; top: 58px; z-index: 5; display: flex; justify-content: space-between; padding: 6px 8px; background: #f6f8fa; }
+  .head button { width: 28px; height: 28px; }
+  table { width: 100%; border-spacing: 0; }
+  td { height: 24px; padding: 0 8px; }
+  .end { height: 1500px; }
+</style>
+</head>
+<body>
+  <div class="intro"></div>
+  <div class="file"><div class="head"><button id="open-1" aria-label="Expand file">&gt;</button><button aria-label="More options">…</button></div></div>
+  <div class="file">
+    <div class="head"><button id="open-2" aria-label="Collapse file">v</button><button aria-label="More options">…</button></div>
+    <table role="grid"><tbody>
+      <tr><td id="line-1" role="gridcell" tabindex="0">first line</td></tr>
+      <tr><td id="line-2" role="gridcell" tabindex="-1">second line</td></tr>
+      <tr><td role="gridcell" tabindex="-1">third line</td></tr>
+    </tbody></table>
+  </div>
+  <div class="end"></div>
+</body>
+</html>

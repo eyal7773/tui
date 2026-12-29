@@ -1741,6 +1741,44 @@ class SpatialEngine {
     }
 
     /**
+     * Is cand, for a step up or down, in a sticky box that is not stuck now
+     * and lies in the ring's own column? Until the page scrolls it to its
+     * edge, such a box is plain content in its place. GitHub makes the header
+     * of every file in a diff sticky, and ArrowDown from the file above went
+     * past the header to the file's first line, and ArrowUp back past it.
+     */
+    restsInColumn(cand, ringRect, key) {
+        if (key !== 'ArrowDown' && key !== 'ArrowUp') return false;
+        const pinned = this.pinnedAncestor(cand);
+        if (!pinned || !ringRect) return false;
+        const box = pinned.getBoundingClientRect();
+        if (box.left >= ringRect.right || box.right <= ringRect.left) return false;
+        // A box stuck, or fixed, further up carries this one with it.
+        for (let node = pinned; node; node = this.pinnedAncestor(this.composedParent(node))) {
+            if (!this.isUnstuck(node)) return false;
+        }
+        return true;
+    }
+
+    /** Is this pinned box a sticky one, clear of the edges it sticks to? */
+    isUnstuck(node) {
+        const style = window.getComputedStyle(node);
+        if (style.position !== 'sticky' || (style.top === 'auto' && style.bottom === 'auto')) return false;
+        let top = 0;
+        let bottom = window.innerHeight;
+        for (let box = this.composedParent(node); box && box !== document.body && box !== document.documentElement;
+            box = this.composedParent(box)) {
+            if (box.nodeType !== 1 || !/auto|scroll|hidden/.test(window.getComputedStyle(box).overflowY)) continue;
+            top = box.getBoundingClientRect().top + box.clientTop;
+            bottom = top + box.clientHeight;
+            break;
+        }
+        const rect = node.getBoundingClientRect();
+        return (style.top === 'auto' || rect.top > top + parseFloat(style.top) + 1) &&
+            (style.bottom === 'auto' || rect.bottom < bottom - parseFloat(style.bottom) - 1);
+    }
+
+    /**
      * Puts the ring back on its element, at most once a frame. layoutShifted
      * is false for a scroll, which moves the ring but never re-scrolls:
      * a smooth scroll in progress would otherwise be restarted every frame.
@@ -4162,7 +4200,8 @@ class SpatialEngine {
                         if (!role || !rovingRoles.includes(role)) {
                             // Also allow if this element is part of a roving tabindex group
                             // (e.g. WhatsApp navbar buttons inside <header tabindex="0">)
-                            if (!this.isRovingTabindexMember(el)) {
+                            // or a button of a message box (see isEditorButton).
+                            if (!this.isRovingTabindexMember(el) && !this.isEditorButton(el)) {
                                 return false;
                             }
                         }
@@ -4632,7 +4671,7 @@ class SpatialEngine {
                 // with no backdrop, and ArrowRight from the side menu passed
                 // the whole dialog for an event behind it.
                 if (targetIsSticky && !currentIsSticky && !this.adjoinsRing(cand, currentRect) &&
-                    !this.inModalDialog(cand)) {
+                    !this.inModalDialog(cand) && !this.restsInColumn(cand, currentRect, key)) {
                     score += 500;
 
                     // A sideways step never leaves its row for a pinned bar. On
@@ -5068,6 +5107,26 @@ class SpatialEngine {
             if (hasRovingSiblings) return true;
         }
 
+        return false;
+    }
+
+    /**
+     * Is el a named button beside the text area it serves, such as Send?
+     * Telegram keeps the buttons of its message box out of the tab order.
+     * Send stands in a box of its own, with no such button next to it, and
+     * was taken for a hidden helper. Not beside a one-line input: a dropdown's
+     * own arrow and clear buttons are helpers, and the input does their work.
+     */
+    isEditorButton(el) {
+        if (el.tagName !== 'BUTTON' || el.disabled) return false;
+        if (!(el.getAttribute('aria-label') || el.title || el.textContent).trim()) return false;
+        if (window.getComputedStyle(el).pointerEvents === 'none') return false;
+        const LEVELS = 3;
+        let box = el.parentElement;
+        for (let depth = 0; box && box !== document.body && depth < LEVELS; depth++, box = box.parentElement) {
+            const editors = box.querySelectorAll('textarea, [contenteditable="true"], [contenteditable=""]');
+            if (Array.from(editors).some(editor => editor.offsetParent !== null && !el.contains(editor))) return true;
+        }
         return false;
     }
 
