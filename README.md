@@ -184,7 +184,8 @@ sidebar and the footer, then the headings down to level 3.
 
 It opens on the heading being read, marked with a dot, and the page does not move
 until the first arrow. With more than 20 headings the deepest levels are left out until
-something is typed. With a dialog open, only the dialog's parts are listed.
+something is typed. With a dialog open, only the dialog's parts are listed. Going to a
+heading of a document being edited puts the caret there.
 
 Only what a page says about itself is used (tags, roles, labels), so a page that marks
 none of its parts has a short list or an empty one. Parts inside an iframe are not

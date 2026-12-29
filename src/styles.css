@@ -606,6 +606,8 @@
   position: fixed;
   top: 20px;
   right: 20px;
+  bottom: auto;
+  left: auto;
   z-index: 2147483647;
   display: flex;
   flex-direction: column;
@@ -753,6 +755,9 @@
 /* The place on the page the list is at. */
 #tui-place-mark {
   position: fixed !important;
+  right: auto !important;
+  bottom: auto !important;
+  overflow: visible !important;
   z-index: 2147483646 !important;
   margin: 0 !important;
   padding: 0 !important;

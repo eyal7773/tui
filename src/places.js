@@ -40,7 +40,7 @@
     /* Finding the places */
 
     isShown(el) {
-      if (el.closest(OURS) || el.closest('[inert], [aria-hidden="true"]')) return false;
+      if (el.closest(OURS) || this.engine.composedClosest(el, '[inert], [aria-hidden="true"]')) return false;
       if (typeof el.checkVisibility === 'function' &&
         !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false;
       const r = el.getBoundingClientRect();
@@ -58,15 +58,33 @@
         squeeze(el.getAttribute('aria-placeholder'));
     }
 
+    /**
+     * The dialog that keeps the user from the page, or null. A cookie strip
+     * along the foot of the window often says aria-modal too, with the page
+     * above it free to use: only one over the middle counts, or one with a
+     * cover over the whole window.
+     */
+    openDialog(scopes) {
+      let dialogs = [];
+      try {
+        dialogs = scopes.flatMap((scope) => Array.from(scope.querySelectorAll(MODAL))).filter((el) => this.isShown(el));
+      } catch (e) { return null; /* no :modal selector */ }
+      const x = window.innerWidth / 2;
+      const y = window.innerHeight / 2;
+      return dialogs.reverse().find((el) => {
+        if (el.matches('dialog:modal') || this.engine.windowCover()) return true;
+        const r = el.getBoundingClientRect();
+        return r.left < x && r.right > x && r.top < y && r.bottom > y;
+      }) || null;
+    }
+
     /** The page's areas and headings; only the open dialog's, when one is open. */
     collect() {
       const rules = window.TuiPlacesRules;
-      let dialogs = [];
-      try {
-        dialogs = Array.from(document.querySelectorAll(MODAL)).filter((el) => this.isShown(el));
-      } catch (e) { /* no :modal selector */ }
-      const dialog = dialogs[dialogs.length - 1];
-      const shadows = dialog ? [] : Array.from(this.engine.shadowRoots());
+      let shadows = Array.from(this.engine.shadowRoots());
+      const dialog = this.openDialog([document, ...shadows]);
+      if (dialog) shadows = shadows.filter((root) => this.engine.composedContains(dialog, root.host));
+      this.inDialog = !!dialog;
 
       const found = [];
       const headings = [];
@@ -169,14 +187,31 @@
       }));
       this.panel = panel;
       this.engine.styleCue(panel);
-      document.body.appendChild(panel);
-
-      if (!this.mark || !this.mark.isConnected) this.mark = this.engine.makeCue('tui-place-mark');
+      if (!this.mark) this.mark = this.engine.makeCue('tui-place-mark');
       this.engine.styleCue(this.mark);
+      this.attach();
       const ring = this.engine.spotlight;
       for (const name of ['--tui-ring-width', '--tui-ring-wash']) {
         const value = ring && ring.style.getPropertyValue(name);
         if (value) this.mark.style.setProperty(name, value);
+      }
+    }
+
+    /**
+     * Puts the list and the mark over the page. As popovers, or a dialog the
+     * page opened with showModal() would be drawn over them, whatever their
+     * z-index. Manual ones close nothing of the page's.
+     */
+    attach() {
+      for (const el of [this.mark, this.panel]) {
+        if (!el.isConnected) document.body.appendChild(el);
+        if (typeof el.showPopover !== 'function') continue;
+        el.setAttribute('popover', 'manual');
+        try {
+          // Hidden first: the one shown last is on top.
+          if (el.matches(':popover-open')) el.hidePopover();
+          el.showPopover();
+        } catch (e) { /* z-index alone, then */ }
       }
     }
 
@@ -224,9 +259,11 @@
 
       if (!this.shown.length) {
         this.body.appendChild(make('div', 'tui-places-none',
-          this.query ? 'Nothing by that name' : 'This page does not mark its parts. The arrows still reach everything.'));
+          this.query ? 'Nothing by that name'
+            : `This ${this.inDialog ? 'dialog' : 'page'} does not mark its parts. The arrows still reach everything.`));
       }
-      this.more.textContent = this.left ? `${this.left} smaller headings: type to find them` : '';
+      this.more.textContent = !this.left ? ''
+        : this.left === 1 ? '1 smaller heading: type to find it' : `${this.left} smaller headings: type to find them`;
     }
 
     /** Chooses a row; look also shows its place on the page. */
@@ -275,9 +312,14 @@
       const lowest = small ? window.innerHeight - covered.bottom - r.height : window.innerHeight / 2;
       if (r.top >= covered.top && r.top <= lowest) return;
       const saved = el.style.scrollMarginTop;
+      const styled = el.hasAttribute('style');
       el.style.scrollMarginTop = `${covered.top + GAP}px`;
       el.scrollIntoView({ behavior: behavior, block: small ? 'center' : 'start', inline: 'nearest' });
       el.style.scrollMarginTop = saved;
+      // In an editor an empty style="" would be a change to the document.
+      // Asked for first: Chrome writes the attribute only when it is read,
+      // and removing it before that leaves it to appear later.
+      if (!styled && el.hasAttribute('style')) el.removeAttribute('style');
     }
 
     /** The frame round the place being looked at: the part of it on screen. */
@@ -305,6 +347,7 @@
       this.looking = null;
       this.draw();
       this.panel.remove();
+      if (this.mark.hidePopover && this.mark.matches(':popover-open')) this.mark.hidePopover();
     }
 
     /** Esc: the page and the ring as they were before the list opened. */
@@ -363,7 +406,20 @@
       engine.candidatesDirty = true;
       engine.refreshCandidates();
 
+      if (place.kind === 'heading' && place.el.isContentEditable) {
+        this.goInEditor(place);
+        return;
+      }
       const target = this.landing(place);
+      if (place.kind === 'top') {
+        // Nothing to stop on up there: the next arrow starts from what is on
+        // screen, not from where the ring was.
+        if (target && engine.focusElement(target)) return;
+        const active = engine.deepActiveElement();
+        if (active && active !== document.body) active.blur();
+        engine.lastActiveElement = null;
+        return;
+      }
       if (!target) return;
       if (!engine.focusElement(target) && !(target !== place.el && engine.focusElement(place.el))) {
         engine.highlight(place.el);
@@ -377,11 +433,38 @@
       }
     }
 
-    /** While the list is open every key is its, but for Ctrl and Cmd shortcuts. */
+    /**
+     * A heading of a document being edited: into the editor, the caret at the
+     * heading. The heading itself must not be made focusable, which would
+     * change the document.
+     */
+    goInEditor(place) {
+      const engine = this.engine;
+      let host = place.el;
+      while (host.parentElement && host.parentElement.isContentEditable) host = host.parentElement;
+      engine.arrival = null;
+      engine.arrivedIn = null;
+      host.focus({ preventScroll: true });
+      const sel = window.getSelection();
+      if (sel) sel.collapse(place.el, 0);
+      engine.highlight(host);
+      this.reveal(place, true);
+    }
+
+    /**
+     * While the list is open every key is its, but for the browser's own:
+     * shortcuts with Ctrl, Cmd or Alt, and F5 and its like. AltGr, which
+     * says it is Ctrl and Alt, types.
+     */
     handleKey(e) {
-      if (e.ctrlKey || e.metaKey) return;
+      const types = Array.from(e.key || '').length === 1;
+      const altGr = types && !!e.getModifierState && e.getModifierState('AltGraph');
+      if ((e.ctrlKey || e.metaKey || e.altKey) && !altGr) return;
+      if (/^F\d+$/.test(e.key) && e.key !== 'F10') return;
       e.preventDefault();
       e.stopImmediatePropagation();
+      // The page may have redrawn its body without the list.
+      if (!this.panel.isConnected || !this.mark.isConnected) this.attach();
       const last = this.shown.length - 1;
       const move = (i) => { if (last >= 0) this.select(i, true, e.repeat); };
       switch (e.key) {
@@ -403,7 +486,7 @@
       if (e.key === 'Backspace') {
         if (!this.query) return;
         this.query = Array.from(this.query).slice(0, -1).join('');
-      } else if (Array.from(e.key).length === 1 && (e.key !== ' ' || this.query)) {
+      } else if (types && (e.key !== ' ' || this.query)) {
         this.query += e.key;
       } else {
         return;

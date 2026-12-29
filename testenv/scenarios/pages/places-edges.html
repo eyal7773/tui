@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A document being edited, over a cookie strip</title>
+<style>
+  body { margin: 0; font: 16px sans-serif; }
+  p { height: 900px; margin: 0; }
+  .strip { position: fixed; left: 0; right: 0; bottom: 0; height: 60px; background: #ddd; }
+  dialog { width: 500px; height: 400px; }
+</style>
+</head>
+<body>
+  <button id="share">Share</button>
+  <div id="doc" contenteditable="true" role="textbox" aria-label="Document"><h1>Plan</h1><p>a</p><h2 id="second">Second part</h2><p>b</p></div>
+  <div class="strip" role="dialog" aria-modal="true" aria-label="Cookies"><button>Accept</button></div>
+  <dialog id="ask"><h2>Sure?</h2><button>No</button><h3 id="why">Why we ask</h3></dialog>
+  <script>
+    const prevented = {};
+    window.addEventListener('keydown', (e) => setTimeout(() => { prevented[e.key] = e.defaultPrevented; }), true);
+    function rows() { return Array.from(document.querySelectorAll('#tui-places .tui-places-name')).map(n => n.textContent).join(' | '); }
+    function check(ok, what) { if (!ok) throw new Error(what); return what; }
+  </script>
+</body>
+</html>

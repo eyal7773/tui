@@ -1,0 +1,31 @@
+# F10 > Go to… where pages are awkward. A cookie strip that says it is modal does not empty the list; a heading in an editor gets the caret and the document is not changed; F5 and Alt+arrows stay the browser's; a list the page threw away comes back; and over a showModal() dialog the list and its frame are drawn on top.
+pages/places-edges.html
+start:css=#share
+key:F10
+key:Enter
+eval:check(rows() === 'Top of page | Write | Plan | Second part', rows())
+key:F2
+key:Alt+ArrowRight
+wait:100
+eval:check(prevented.F2 === false && prevented.ArrowRight === false, 'F2 and Alt+ArrowRight left to the browser')
+eval:document.getElementById('tui-places').remove()
+key:End
+eval:check(rows().includes('Plan'), 'the list is back')
+key:Enter
+wait:200
+eval:check(getSelection().anchorNode.parentElement.id === 'second' || getSelection().anchorNode.id === 'second', 'caret in the heading')
+eval:(() => { const t = document.getElementById('second').getBoundingClientRect().top; return check(t >= 0 && t < innerHeight / 2 + 1, 'heading at ' + Math.round(t)); })()
+eval:check(document.getElementById('doc').innerHTML === '<h1>Plan</h1><p>a</p><h2 id="second">Second part</h2><p>b</p>', document.getElementById('doc').innerHTML)
+type:X
+eval:check(document.getElementById('second').textContent === 'XSecond part', document.getElementById('second').textContent)
+key:Escape
+eval:document.getElementById('ask').showModal()
+key:F10
+key:Enter
+eval:check(rows() === 'Sure? | Why we ask', rows())
+key:End
+wait:200
+eval:check(document.getElementById('tui-places').matches(':popover-open') && document.getElementById('tui-place-mark').matches(':popover-open'), 'drawn over the dialog')
+shot:places-dialog
+key:Escape
+eval:check(!document.querySelector('#tui-places') && !document.querySelector('#tui-place-mark:popover-open') && document.getElementById('ask').open, 'gone, the dialog still open')

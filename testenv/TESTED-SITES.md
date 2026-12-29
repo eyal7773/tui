@@ -377,4 +377,4 @@ Etsy, Yelp, Ars Technica, NIH (Cloudflare check), Al Jazeera (connection timed o
 
 modal-over-page, fixed-frame-over-page, select-text, select-text-menu,
 report-log, stretched-link, shift-scroll, restyled-pointer, cues, menu-order, edit-look, escape-pulled-box,
-context-menu, go-inside, places.
+context-menu, go-inside, places, places-edges.
