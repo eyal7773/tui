@@ -1,0 +1,8 @@
+# On a page wider than the window, ArrowRight at the last thing in sight scrolls the page that way, and the next press reaches what came into view.
+pages/sideways-wide-page.html
+start:css=#near
+key:ArrowRight
+wait:600
+eval:(() => { if (scrollX < 250) throw new Error('scrollX ' + scrollX); return scrollX; })()
+key:ArrowRight
+expect:css=#far

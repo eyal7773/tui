@@ -2380,6 +2380,30 @@ class SpatialEngine {
         return this.focusElement(stop);
     }
 
+    /**
+     * What a step left or right from el can still scroll that way: the
+     * nearest box around it, or the page's own scroller, or null at the edge.
+     * Not a page that hides what is past its side, where closed drawers are
+     * parked, nor the page behind what covers it. A few pixels too wide is
+     * no room: many pages are, by accident.
+     */
+    acrossScroller(el, key) {
+        const ROOM = 20;
+        const hasRoom = (node) => {
+            const most = node.scrollWidth - node.clientWidth;
+            // Right to left, scrollLeft runs from -most to 0.
+            const at = getComputedStyle(node).direction === 'rtl' ? node.scrollLeft + most : node.scrollLeft;
+            return (key === 'ArrowRight' ? most - at : at) >= ROOM;
+        };
+        for (let node = el; node && node !== document.body && node !== document.documentElement; node = this.composedParent(node)) {
+            if (node.nodeType === 1 && node.scrollWidth > node.clientWidth && node.clientWidth &&
+                /auto|scroll|overlay/.test(getComputedStyle(node).overflowX) && hasRoom(node)) return node;
+        }
+        const page = document.scrollingElement || document.documentElement;
+        const cut = [document.documentElement, document.body].some(n => n && /hidden|clip/.test(getComputedStyle(n).overflowX));
+        return !cut && !this.isOverCoveredPage(el) && hasRoom(page) ? page : null;
+    }
+
     /** Forgets the right-click menu: Escape is the handover's again. */
     endContextMenu() {
         const menu = this.contextMenu;
@@ -3208,6 +3232,24 @@ class SpatialEngine {
                 }
             }
 
+            // Left or right with nothing that way by the usual rules: the ring
+            // stays only at the edge. What scrolls that way scrolls first;
+            // then the nearest thing in sight that way is it, though it is
+            // almost straight up or down. On GitHub's list of issues,
+            // ArrowRight from the last button of a row did nothing at all,
+            // with the page's menu further right. Not in a frame, whose edge
+            // leads out to the page around it (see leaveFrame).
+            let across = null;
+            if (!target && mode !== 'extreme' && currentRect && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+                across = this.acrossScroller(current, key);
+                if (!across && !this.isSubframe) {
+                    this.anyRow = true;
+                    try { target = this.findBestCandidate(currentRect, key, current, mode); }
+                    finally { this.anyRow = false; }
+                    if (target) LOG.event('any-row', { top: this.lastRanking });
+                }
+            }
+
             // 4. Action
             if (target) {
                 // Try to focus. access result to see if we should stop or retry.
@@ -3243,7 +3285,7 @@ class SpatialEngine {
                 success = true;
             } else {
                 // 5. Off-screen handling (scroll) - Only if NO candidate found
-                this.handleOffScreen(key, scrollBox || (current && this.scrollBoxOf(current, key)), current);
+                this.handleOffScreen(key, scrollBox || across || (current && this.scrollBoxOf(current, key)), current);
                 success = true; // Treat scroll as "success" to stop retrying
                 // Metric Tracking
                 this.safeSendMessage({
@@ -4713,7 +4755,8 @@ class SpatialEngine {
                 // key land somewhere the user cannot predict from the layout.
             } else {
                 // Nearly straight up or down is not left or right. See strays.
-                if (window.TuiLineRules && window.TuiLineRules.strays(currentRect, rect, key)) return;
+                // Unless nothing else is that way (see stepUntilFocused).
+                if (!this.anyRow && window.TuiLineRules && window.TuiLineRules.strays(currentRect, rect, key)) return;
 
                 // Nor does left or right scroll the page to another row. On
                 // Walmart ArrowRight at the end of a row went 330px up to a
@@ -4750,7 +4793,7 @@ class SpatialEngine {
                     // though: Microsoft's Back to Top, pinned in the corner,
                     // took ArrowRight 420px down from a button mid-page.
                     const sideways = key === 'ArrowLeft' || key === 'ArrowRight';
-                    if (sideways && window.TuiLineRules &&
+                    if (sideways && !this.anyRow && window.TuiLineRules &&
                         !window.TuiLineRules.sameLine(currentRect, rect, window.TuiLineRules.axisOf(key))) {
                         const pinned = this.pinnedAncestor(cand);
                         const box = pinned ? pinned.getBoundingClientRect() : null;
@@ -5607,6 +5650,8 @@ class SpatialEngine {
         const scroller = box || window;
         if (key === 'ArrowDown') scroller.scrollBy({ top: scrollAmount, behavior: this.scrollBehavior() });
         if (key === 'ArrowUp') scroller.scrollBy({ top: -scrollAmount, behavior: this.scrollBehavior() });
+        if (key === 'ArrowRight') scroller.scrollBy({ left: scrollAmount, behavior: this.scrollBehavior() });
+        if (key === 'ArrowLeft') scroller.scrollBy({ left: -scrollAmount, behavior: this.scrollBehavior() });
         // NOTE: A re-scan happens on the NEXT keypress because scroll creates a new geometric state.
     }
 

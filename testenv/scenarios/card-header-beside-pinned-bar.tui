@@ -1,6 +1,10 @@
-# ArrowRight from a story headline in its article's <header>, nothing beside it, stays: it climbed into the pinned header's Search button (Axios).
+# ArrowRight from a story headline in its article's <header>, nothing beside it, goes to the pinned header's Search button only as the last resort, there being nothing else further right in sight (any-row in the log). The article's <header> was taken for the page's own, and the step climbed there as an ordinary one (Axios).
 pages/card-header-beside-pinned-bar.html
 start:css=#second
 key:ArrowRight
-expect-not:css=#search
-eval:(() => { if (document.activeElement.id !== 'second') throw new Error('focus left for ' + document.activeElement.id); return 'stayed'; })()
+expect:css=#search
+key:F10
+key:ArrowUp
+key:Enter
+report
+report-has:any-row

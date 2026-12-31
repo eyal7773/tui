@@ -1,0 +1,12 @@
+# Left and right stay in place only at the edge. With nothing else further that way, the ring goes to what is there, though almost straight above; at the outermost stop it stays.
+pages/sideways-edge.html
+start:css=#last
+key:ArrowRight
+expect:css=#account
+key:ArrowRight
+expect:css=#account
+start:css=#first
+key:ArrowLeft
+expect:css=#logo
+key:ArrowLeft
+expect:css=#logo

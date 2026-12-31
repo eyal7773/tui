@@ -1,6 +1,6 @@
-# Hacker News: ArrowLeft from an upvote arrow, leftmost on its row, went 420px up to the logo.
+# Hacker News: ArrowLeft from an upvote arrow, leftmost on its row, goes to the logo, the one thing further left. It stayed until left and right were made to stay only at the edge.
 https://news.ycombinator.com/
 wait:1500
-key:ArrowDown*4
+start:css=tr.athing ~ tr.athing ~ tr.athing a[id^=up_]
 key:ArrowLeft
-expect:css=tr.athing ~ tr.athing ~ tr.athing a[id^=up_]
+expect-not:css=tr.athing ~ tr.athing ~ tr.athing a[id^=up_]

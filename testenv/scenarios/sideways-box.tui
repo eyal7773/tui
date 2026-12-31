@@ -1,0 +1,12 @@
+# In a box that scrolls sideways, ArrowRight at the last thing in sight scrolls the box, and the next press reaches what came into view; at the box's end it goes on to what lies further right on the page.
+pages/sideways-box.html
+start:css=#card1
+key:ArrowRight
+wait:600
+expect:css=#card1
+key:ArrowRight
+expect:css=#card2
+key:ArrowRight
+wait:600
+key:ArrowRight
+expect:css=#account
