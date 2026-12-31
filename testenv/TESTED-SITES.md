@@ -70,6 +70,7 @@ and a recheck.
 | Telegram Web | web.telegram.org/k the chat list (report zip, the page's move of focus on any key emulated, + local page) | Shift alone moved focus to the message box, and the F10 after it was the box's: Shift+F10 right-clicks the chat in the ring | shift-pulls-focus | the commit adding the scenario |
 | The Verge | theverge.com | Stretched links in the story stream, staying in the column | verge-story-stream, stretched-link | 2b38ea2, be73518 |
 | Wikipedia | en.wikipedia.org/wiki/Albert_Einstein, .../Python_(programming_language) | Appearance radios, Main menu Enter, page preview hover card, sticky side column | wikipedia-appearance-radios, wikipedia-main-menu-enter, dialog-hidden-icons (preview card, local page) | e9314d0, edaca2a, b42c7ec, 6e7cf43, ee1c3a4 |
+| Wikipedia | an article's contents list (live page + local page) | Each line has a small button and a taller link beside it, about as near on ArrowDown: the button straight below wins, and ArrowRight reaches the link | line-wins-tie | the commit adding the scenario |
 | ynet | ynet.co.il | Inline link wrapping a lead photo | ynet-photo-link | 53b9229 |
 | YouTube | youtube.com | Sidebar entries inside `tabindex=-1` links; "Continue watching?" dialog with one button, focused by the page: the arrows enter it (report zip + local page) | youtube-sidebar, dialog-one-button | 3e98875, 6f1381f |
 | YouTube | youtube.com home page (report zip + local page) | ArrowDown from a filter chip reaches the video below its tall thumbnail, not the pinned side menu beside it; ArrowUp comes back to the chip | pinned-column-beside | the commit adding pinned-column-beside |
@@ -382,4 +383,5 @@ Etsy, Yelp, Ars Technica, NIH (Cloudflare check), Al Jazeera (connection timed o
 
 modal-over-page, fixed-frame-over-page, select-text, select-text-menu,
 report-log, stretched-link, shift-scroll, restyled-pointer, cues, menu-order, edit-look, escape-pulled-box,
-context-menu, go-inside, places, places-edges.
+context-menu, go-inside, places, places-edges, sideways-parked-drawer, sideways-carousel,
+sideways-rtl-page, sideways-pinned-popup, sticky-not-at-start.

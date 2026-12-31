@@ -1,0 +1,12 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>A wide page, right to left</title>
+<style>
+  body { margin: 0; font: 15px sans-serif; }
+  #wide { width: 2200px; height: 600px; position: relative; }
+  a { position: absolute; top: 300px; }
+  #top { position: absolute; top: 10px; right: 5px; }
+</style></head>
+<body dir="rtl">
+  <!-- Only <body> says right to left. The page starts at its right end. -->
+  <div id="wide"><button id="top">Top</button><a id="near" href="#1" style="right:60px">Near</a><a id="far" href="#2" style="right:1650px">Far</a></div>
+</body></html>

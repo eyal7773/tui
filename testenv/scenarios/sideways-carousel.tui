@@ -1,0 +1,13 @@
+# A step on from a card the box scrolled out of sight starts at the box's edge, not at the card, which is left of the Prev button by then. A box laid out from the right scrolls left from its start.
+pages/sideways-carousel.html
+start:css=#one
+key:ArrowRight
+wait:600
+expect:css=#one
+key:ArrowRight
+expect:css=#two
+start:css=#near
+key:ArrowLeft
+wait:600
+key:ArrowLeft
+expect:css=#far

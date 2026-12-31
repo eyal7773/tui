@@ -1,0 +1,15 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>A pinned bar and a menu on a wide page</title>
+<style>
+  body { margin: 0; font: 15px sans-serif; width: 2200px; height: 700px; }
+  #bar { position: fixed; top: 0; left: 0; width: 1400px; height: 400px; background: #eef; }
+  #bar button { position: absolute; height: 24px; }
+  #menu { position: absolute; left: 1100px; top: 420px; width: 200px; background: #fff; border: 1px solid #888; }
+  #menu div { height: 30px; cursor: pointer; }
+</style></head>
+<body>
+  <!-- The bar does not move as the page scrolls. An open menu hangs below
+       it, with only the bar's corner further right. -->
+  <div id="bar"><button id="tool" style="left:1290px; top:10px; width:50px">Tool</button><button id="corner" style="left:1345px; top:350px; width:40px">Me</button></div>
+  <div id="menu" role="menu"><div role="menuitem" tabindex="0" id="m1">Rename</div><div role="menuitem" tabindex="-1" id="m2">Share</div></div>
+</body></html>

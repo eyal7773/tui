@@ -1769,17 +1769,22 @@ class SpatialEngine {
 
     /**
      * Is this a box sticky to the top of something not scrolled at all? It is
-     * then where the page laid it out, with nothing hidden under it.
+     * then where the page laid it out, with nothing hidden under it. A box
+     * laid out from its foot, as chats are, has a scrollTop of 0 there, and
+     * where <body> is what scrolls the window's own scroll is always 0.
      */
     sticksAtStart(node) {
         const style = window.getComputedStyle(node);
         if (style.position !== 'sticky' || style.top === 'auto') return false;
         for (let box = this.composedParent(node); box && box !== document.body && box !== document.documentElement;
             box = this.composedParent(box)) {
-            if (box.nodeType !== 1 || !/auto|scroll|hidden/.test(window.getComputedStyle(box).overflowY)) continue;
-            return box.scrollTop === 0;
+            if (box.nodeType !== 1) continue;
+            const own = window.getComputedStyle(box);
+            if (!/auto|scroll|hidden/.test(own.overflowY)) continue;
+            const fromFoot = /flex/.test(own.display) && own.flexDirection === 'column-reverse';
+            return fromFoot ? box.scrollHeight - box.clientHeight + box.scrollTop <= 1 : box.scrollTop === 0;
         }
-        return (window.scrollY || 0) === 0;
+        return !window.scrollY && !document.body.scrollTop && !document.documentElement.scrollTop;
     }
 
     /** Is this pinned box a sticky one, clear of the edges it sticks to? */
@@ -2383,25 +2388,74 @@ class SpatialEngine {
     /**
      * What a step left or right from el can still scroll that way: the
      * nearest box around it, or the page's own scroller, or null at the edge.
-     * Not a page that hides what is past its side, where closed drawers are
-     * parked, nor the page behind what covers it. A few pixels too wide is
-     * no room: many pages are, by accident.
+     * Only what el moves with: a fixed bar stays where it is as the page
+     * scrolls, and so does a column stuck to a side. Not a page that hides
+     * what is past its side, where closed drawers are parked, nor the page
+     * behind what covers it. A few pixels too wide is no room: many pages
+     * are, by accident.
      */
     acrossScroller(el, key) {
         const ROOM = 20;
-        const hasRoom = (node) => {
+        const hasRoom = (node, style) => {
             const most = node.scrollWidth - node.clientWidth;
-            // Right to left, scrollLeft runs from -most to 0.
-            const at = getComputedStyle(node).direction === 'rtl' ? node.scrollLeft + most : node.scrollLeft;
+            // Laid out from the right, scrollLeft runs from -most to 0.
+            const reversed = node.scrollLeft < 0 ||
+                (style.direction === 'rtl') !== (/flex/.test(style.display) && style.flexDirection === 'row-reverse');
+            const at = reversed ? node.scrollLeft + most : node.scrollLeft;
             return (key === 'ArrowRight' ? most - at : at) >= ROOM;
         };
-        for (let node = el; node && node !== document.body && node !== document.documentElement; node = this.composedParent(node)) {
-            if (node.nodeType === 1 && node.scrollWidth > node.clientWidth && node.clientWidth &&
-                /auto|scroll|overlay/.test(getComputedStyle(node).overflowX) && hasRoom(node)) return node;
+        const root = document.documentElement;
+        const rootStyle = getComputedStyle(root);
+        // <body> scrolls as a box of its own only when <html> has an overflow.
+        const last = rootStyle.overflowX === 'visible' ? document.body : root;
+        let stuck = false;
+        for (let node = el; node && node !== last && node !== root; node = this.composedParent(node)) {
+            if (node.nodeType !== 1) continue;
+            const style = getComputedStyle(node);
+            if (style.overflowX !== 'visible' && node !== el) {
+                if (!stuck && node.clientWidth && /auto|scroll|overlay/.test(style.overflowX) && hasRoom(node, style)) return node;
+                stuck = false;
+            }
+            if (style.position === 'fixed') return null;
+            if (style.position === 'sticky' && (style.left !== 'auto' || style.right !== 'auto')) stuck = true;
         }
-        const page = document.scrollingElement || document.documentElement;
-        const cut = [document.documentElement, document.body].some(n => n && /hidden|clip/.test(getComputedStyle(n).overflowX));
-        return !cut && !this.isOverCoveredPage(el) && hasRoom(page) ? page : null;
+        const bodyStyle = document.body ? getComputedStyle(document.body) : rootStyle;
+        if (stuck || [rootStyle, bodyStyle].some(st => /hidden|clip/.test(st.overflowX)) || this.isOverCoveredPage(el)) return null;
+        // The window takes its direction from <body>.
+        const page = document.scrollingElement || root;
+        return hasRoom(page, { direction: bodyStyle.direction, display: 'block' }) ? page : null;
+    }
+
+    /**
+     * The left and right edges of what shows of the box el scrolls sideways
+     * in, or of the window.
+     */
+    visibleSpan(el) {
+        for (let node = el && this.composedParent(el); node && node !== document.body && node !== document.documentElement; node = this.composedParent(node)) {
+            if (node.nodeType !== 1) continue;
+            const style = getComputedStyle(node);
+            if (node.scrollWidth > node.clientWidth + 1 && /auto|scroll|overlay/.test(style.overflowX)) {
+                const box = node.getBoundingClientRect();
+                return { left: Math.max(0, box.left), right: Math.min(window.innerWidth, box.right) };
+            }
+            if (style.position === 'fixed') break;
+        }
+        return { left: 0, right: window.innerWidth };
+    }
+
+    /** The open menu, list or dialog that el is in, or null. */
+    popupAround(el) {
+        if (!el || el === document.body) return null;
+        const menu = this.openMenuAt(el);
+        if (menu) return menu;
+        const popup = 'dialog[open], [aria-modal="true"], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
+        const found = this.composedClosest(el, popup);
+        if (found) return found;
+        try {
+            return this.composedClosest(el, ':popover-open') || null;
+        } catch (e) {
+            return null; // :popover-open unsupported
+        }
     }
 
     /** Forgets the right-click menu: Escape is the handover's again. */
@@ -3139,6 +3193,19 @@ class SpatialEngine {
                     currentRect = { left: currentRect.left, right: currentRect.right, width: currentRect.width,
                         top: edge - 1, bottom: edge, height: 1 };
                 }
+                // The same to the side. ArrowRight scrolls a carousel on with
+                // the ring's card in it, and measured from the card, out of
+                // sight at the left, the next press went to the button before
+                // the carousel, not to the card that had come into view.
+                if (key === 'ArrowRight' || key === 'ArrowLeft') {
+                    const span = this.visibleSpan(current);
+                    const side = key === 'ArrowRight' && currentRect.right <= span.left ? span.left
+                        : key === 'ArrowLeft' && currentRect.left >= span.right ? span.right : null;
+                    if (side !== null) {
+                        currentRect = { top: currentRect.top, bottom: currentRect.bottom, height: currentRect.height,
+                            left: side - 1, right: side, width: 1 };
+                    }
+                }
             }
 
             // 3. Find Best Candidate
@@ -3238,14 +3305,19 @@ class SpatialEngine {
             // almost straight up or down. On GitHub's list of issues,
             // ArrowRight from the last button of a row did nothing at all,
             // with the page's menu further right. Not in a frame, whose edge
-            // leads out to the page around it (see leaveFrame).
+            // leads out to the page around it (see leaveFrame). In an open
+            // menu or a dialog the edge is its own: out of it, a menu that
+            // closes as it loses focus would be lost for a stray press.
             let across = null;
             if (!target && mode !== 'extreme' && currentRect && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+                const popup = this.popupAround(current);
                 across = this.acrossScroller(current, key);
-                if (!across && !this.isSubframe) {
+                if (across && popup && !this.composedContains(popup, across)) across = null;
+                if (!across && (popup || !this.isSubframe)) {
                     this.anyRow = true;
+                    this.keepInside = popup;
                     try { target = this.findBestCandidate(currentRect, key, current, mode); }
-                    finally { this.anyRow = false; }
+                    finally { this.anyRow = false; this.keepInside = null; }
                     if (target) LOG.event('any-row', { top: this.lastRanking });
                 }
             }
@@ -4249,6 +4321,7 @@ class SpatialEngine {
 
     refreshCandidates() {
         if (!this.candidatesDirty) return;
+        this.linkGroups = new Map();
 
         // Step A: what could be a target (see discover), kept while the page
         // does not change; then what it kept, checked against the page as
@@ -4572,6 +4645,7 @@ class SpatialEngine {
             }
         }
 
+        this.linkGroups = null;
         this.candidatesDirty = false;
         LOG.detail('candidates-refreshed', { count: this.candidates.length });
     }
@@ -4883,6 +4957,7 @@ class SpatialEngine {
         }
         if (best && !inMenu && mode !== 'extreme') {
             best = this.restOfItem(scored, best, currentEl, key, clear) ||
+                this.straightAhead(scored, best, currentRect, key, clear) ||
                 this.restOfColumn(scored, best, currentEl, currentRect, key, clear) ||
                 this.restOfBar(scored, best, currentEl, currentRect, key, clear) || best;
         }
@@ -4951,6 +5026,19 @@ class SpatialEngine {
         return scored.find(s => s.score <= best.score * ABOUT_AS_NEAR && this.composedContains(item, s.cand) &&
             (key === 'ArrowDown' ? s.rect.bottom <= best.rect.top + 5 : s.rect.top >= best.rect.bottom - 5) &&
             clear(s)) || null;
+    }
+
+    /**
+     * On a step up or down about to leave the line: the stop straight ahead
+     * that is about as near as best (see winsTie in line-rules.js), or null.
+     * Not one inside best: the ring stops on an item before what it holds.
+     */
+    straightAhead(scored, best, currentRect, key, clear) {
+        const rules = window.TuiLineRules;
+        if (!rules) return null;
+        return scored.find(s => s !== best && rules.winsTie(currentRect, s.score, best.rect, key) &&
+            rules.sameLine(currentRect, s.rect, rules.VERTICAL) &&
+            !this.composedContains(best.cand, s.cand) && clear(s)) || null;
     }
 
     /**
@@ -5277,16 +5365,37 @@ class SpatialEngine {
     isRovingLink(el) {
         if (el.tagName !== 'A' || !el.classList.length || !el.getAttribute('href') || !el.textContent.trim()) return false;
         const LEVELS = 10;
-        const alike = `a[href].${CSS.escape(el.classList[0])}`;
         let box = el.parentElement;
         for (let depth = 0; box && box !== document.body && depth < LEVELS; depth++, box = box.parentElement) {
-            const links = Array.from(box.querySelectorAll(alike)).filter(a => a.className === el.className);
-            const stops = links.filter(a => a.getAttribute('tabindex') !== '-1');
-            if (!stops.length) continue;
-            return stops.length === 1 && stops[0].getAttribute('tabindex') === '0' &&
-                links.every(a => a === el || a.href !== el.href);
+            const group = this.linksAlike(box, el.className, el.classList[0]);
+            if (!group.stops) continue;
+            return group.stops === 1 && group.stop === '0' && group.places.get(el.href) === 1;
         }
         return false;
+    }
+
+    /**
+     * The links in box with exactly this class: how many have a tab stop, the
+     * tabindex of the last of those, and how many links lead to each place.
+     * Kept for one search of the page (see refreshCandidates): a shop's page
+     * may hold a thousand picture links, all asking about the same boxes.
+     */
+    linksAlike(box, className, firstClass) {
+        const kept = this.linkGroups;
+        let groups = kept && kept.get(box);
+        if (kept && !groups) kept.set(box, groups = new Map());
+        let group = groups && groups.get(className);
+        if (group) return group;
+        group = { stops: 0, stop: null, places: new Map() };
+        for (const a of box.querySelectorAll(`a[href].${CSS.escape(firstClass)}`)) {
+            if (a.className !== className) continue;
+            group.places.set(a.href, (group.places.get(a.href) || 0) + 1);
+            if (a.getAttribute('tabindex') === '-1') continue;
+            group.stops++;
+            group.stop = a.getAttribute('tabindex');
+        }
+        if (groups) groups.set(className, group);
+        return group;
     }
 
     /**
@@ -5633,6 +5742,18 @@ class SpatialEngine {
             // focuses its own link as it loads, and the press that stayed on
             // it was the first: no ring was ever drawn.
             if (current && current !== document.body && current.isConnected) {
+                this.lastActiveElement = current;
+                this.highlight(current);
+            }
+            return;
+        }
+        // Left and right scroll only what acrossScroller found. The window
+        // slides under a script even where the page hides what is past its
+        // side, and a closed drawer came into view.
+        if (!box && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+            LOG.event('stay', { why: 'edge' });
+            // Shown where it stays, also when no ring was drawn yet.
+            if (current && current !== document.body && current.isConnected && !this.isLayoutWrapper(current)) {
                 this.lastActiveElement = current;
                 this.highlight(current);
             }

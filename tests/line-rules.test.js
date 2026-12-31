@@ -12,7 +12,7 @@ const { test } = require('node:test');
 require('../src/line-rules.js');
 const {
   axisOf, directionFor, sameLine, isForward, isLineCandidate, findLineExtreme,
-  crossGap, stepScore, strays, isPassedOver,
+  crossGap, stepScore, strays, isPassedOver, winsTie,
   HORIZONTAL, VERTICAL, MIN_OVERLAP_RATIO
 } = globalThis.TuiLineRules;
 
@@ -370,4 +370,21 @@ test('nor when the box above does not reach over both, or the row is far below',
   assert.equal(isPassedOver(send, small, below, [half, small, send, below]), false);
   const far = r(1152, 790, 153, 32);
   assert.equal(isPassedOver(far, small, r(852, 840, 161, 17), [box, small, far]), false);
+});
+
+test('up and down, what is straight ahead wins when it is about as near', () => {
+  // Wikipedia's contents: a small button on each line, a taller link beside it.
+  const button = r(37, 203, 22, 22);
+  const nextButton = r(37, 231, 22, 22);
+  const nextLink = r(60, 228, 164, 28);
+  const score = stepScore(button, nextButton, 'ArrowDown');
+  assert.equal(score, stepScore(button, nextLink, 'ArrowDown'));
+  assert.equal(winsTie(button, score, nextLink, 'ArrowDown'), true);
+  assert.equal(winsTie(nextButton, stepScore(nextButton, button, 'ArrowUp'), r(60, 200, 164, 28), 'ArrowUp'), true);
+  // Much further, or costing more for another reason: the nearer one stays.
+  assert.equal(winsTie(button, 14, nextLink, 'ArrowDown'), false);
+  assert.equal(winsTie(button, score + 500, nextLink, 'ArrowDown'), false);
+  // Nothing to win when the nearest is on the line itself, nor sideways.
+  assert.equal(winsTie(button, 7, nextButton, 'ArrowDown'), false);
+  assert.equal(winsTie(button, 1, nextLink, 'ArrowRight'), false);
 });

@@ -1,0 +1,27 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Sticky bars with content under them</title>
+<style>
+  html { height: 100%; overflow: hidden; }
+  body { margin: 0; height: 100%; overflow: auto; font: 15px sans-serif; }
+  .bar { position: sticky; top: 0; height: 40px; background: #eee; z-index: 1; }
+  .row { display: block; height: 60px; margin-top: 60px; width: 400px; border-bottom: 1px solid #ccc; box-sizing: border-box; }
+  #pane { position: absolute; left: 700px; top: 100px; width: 400px; height: 470px; overflow: auto; background: #fff;
+          display: flex; flex-direction: column-reverse; }
+  #pane > div { flex: none; }
+  #rows, #chat { display: flow-root; }
+</style></head>
+<body>
+  <!-- Here <body> is what scrolls, not the window. -->
+  <div class="bar"><button id="menu">Menu</button></div>
+  <div id="rows"></div>
+  <!-- A chat laid out from its foot: at rest its scrollTop is 0, with the
+       older messages above. -->
+  <div id="pane"><div><div class="bar"><button id="date">Date</button></div><div id="chat"></div></div></div>
+  <script>
+    for (let i = 0; i < 40; i++) {
+      rows.insertAdjacentHTML('beforeend', `<a class="row" id="r${i}" href="#r${i}">Row ${i}</a>`);
+      chat.insertAdjacentHTML('beforeend', `<a class="row" id="c${i}" href="#c${i}">Message ${i}</a>`);
+    }
+    document.body.scrollTop = 1250;
+  </script>
+</body></html>

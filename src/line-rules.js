@@ -233,6 +233,26 @@
     return spans(upper) && spans(rect);
   }
 
+  // How much further the thing straight ahead may be and still be as near, on
+  // an up/down step, as something off to the side.
+  const TIE_PX = 10;
+
+  /**
+   * On a step up or down, is something straight ahead, with this step score,
+   * about as near as `rect`, which won from off the line? In Wikipedia's
+   * contents each line has a small button and, a pixel to its right, a taller
+   * link. ArrowDown from a button came to the same score for the next button,
+   * 6px down, and for the link beside it, 3px down and 1px across, and went
+   * to the link. The score, not the distance, so that what costs more for
+   * another reason, such as a pinned bar, wins no tie.
+   */
+  function winsTie(current, score, rect, direction) {
+    if (!current || !rect || axisOf(direction) !== VERTICAL) return false;
+    if (crossGap(current, rect, VERTICAL) === 0) return false;
+    const ahead = direction === 'ArrowDown' ? rect.top - current.bottom : current.top - rect.bottom;
+    return score <= ahead + TIE_PX;
+  }
+
   /** True when `rect` qualifies as a target for a Home/End jump. */
   function isLineCandidate(current, rect, direction) {
     const axis = axisOf(direction);
@@ -278,6 +298,7 @@
     stepScore,
     strays,
     isPassedOver,
+    winsTie,
     reach,
     HORIZONTAL,
     VERTICAL,

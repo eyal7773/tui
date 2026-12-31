@@ -1,0 +1,17 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Boxes that scroll sideways</title>
+<style>
+  body { margin: 0; font: 15px sans-serif; }
+  button, a { position: absolute; height: 24px; }
+  .box { position: absolute; left: 900px; width: 440px; height: 60px; overflow-x: auto; overflow-y: hidden; }
+  #back { left: 20px; display: flex; flex-direction: row-reverse; }
+  #back div { position: relative; flex: 0 0 900px; height: 40px; }
+</style></head>
+<body>
+  <!-- The box's second card is past the window's edge. Its first, once
+       scrolled out at the left, is left of the button before the box. -->
+  <button id="prev" style="left:868px; top:210px; width:28px">Prev</button>
+  <div class="box" style="top:200px"><a id="one" href="#1" style="left:150px; top:10px; width:100px">One</a><a id="two" href="#2" style="left:620px; top:10px; width:100px">Two</a></div>
+  <!-- Laid out from the right: it starts scrolled to its right end. -->
+  <div class="box" id="back" style="top:400px"><div><a id="near" href="#3" style="left:700px; top:10px">Near</a><a id="far" href="#4" style="left:300px; top:10px">Far</a></div></div>
+</body></html>

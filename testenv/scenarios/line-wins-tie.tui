@@ -1,0 +1,16 @@
+# Up and down, of two stops about as near, the one straight ahead has the ring: from a small button in a contents list the next button, not the taller link beside it, and right still reaches the link. A card is stopped on before what it holds, though that is the one straight below.
+pages/line-wins-tie.html
+start:css=#open1
+key:ArrowDown
+expect:css=#open2
+key:ArrowDown
+expect:css=#open3
+key:ArrowUp
+expect:css=#open2
+key:ArrowRight
+expect:css=#link2
+key:ArrowDown
+expect:css=#link3
+start:css=#over
+key:ArrowDown
+expect:css=#card

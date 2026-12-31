@@ -1,0 +1,9 @@
+# A sticky bar with content scrolled under it is not at rest, though the window's scroll says 0 as <body> scrolls, or the box's says 0 as it is laid out from its foot: ArrowUp from the first row in sight goes to the row above, not to the bar.
+pages/sticky-not-at-start.html
+eval:(() => { const first = (sel, top) => [...document.querySelectorAll(sel)].find(e => e.getBoundingClientRect().top >= top); first('#rows .row', 40).dataset.t = 'row'; first('#chat .row', 140).dataset.t = 'chat'; return document.querySelector('[data-t=row]').id + ' ' + document.querySelector('[data-t=chat]').id; })()
+start:css=[data-t=chat]
+key:ArrowUp
+expect-not:css=#date
+start:css=[data-t=row]
+key:ArrowUp
+expect-not:css=#menu

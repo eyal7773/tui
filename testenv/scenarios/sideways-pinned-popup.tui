@@ -1,0 +1,12 @@
+# From a pinned bar, which does not move with the page, ArrowRight goes to the bar's stop further right and does not scroll the page behind. In an open menu left and right do not throw the ring out of it, nor scroll the page.
+pages/sideways-pinned-popup.html
+start:css=#m2
+key:ArrowRight
+wait:500
+expect:css=#m2
+eval:(() => { if (scrollX) throw new Error('scrollX ' + scrollX); return scrollX; })()
+start:css=#tool
+key:ArrowRight
+wait:500
+expect:css=#corner
+eval:(() => { if (scrollX) throw new Error('scrollX ' + scrollX); return scrollX; })()

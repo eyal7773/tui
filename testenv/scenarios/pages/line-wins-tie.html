@@ -1,0 +1,18 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>A contents list with buttons</title>
+<style>
+  body { margin: 0; font: 14px sans-serif; }
+  button { position: absolute; left: 37px; width: 22px; height: 22px; padding: 0; }
+  a { position: absolute; left: 60px; width: 164px; height: 28px; line-height: 28px; }
+  .card { position: absolute; left: 480px; top: 126px; width: 300px; height: 120px; border: 1px solid #ccc; box-sizing: border-box; }
+  .card span { position: absolute; left: 5px; top: 5px; width: 30px; height: 30px; }
+</style></head>
+<body>
+  <!-- Each line has a small button and a taller link a pixel to its right. -->
+  <a id="link1" href="#1" style="top:100px">Early years</a><button id="open1" style="top:103px">+</button>
+  <a id="link2" href="#2" style="top:128px">Career</a><button id="open2" style="top:131px">+</button>
+  <a id="link3" href="#3" style="top:156px">Legacy</a><button id="open3" style="top:159px">+</button>
+  <!-- A card off the line, holding a stop that is on it. -->
+  <button id="over" style="left:420px; top:80px; width:100px; height:40px">Over</button>
+  <div class="card" id="card" role="button" tabindex="0">Card<span id="held" role="button" tabindex="0">x</span></div>
+</body></html>

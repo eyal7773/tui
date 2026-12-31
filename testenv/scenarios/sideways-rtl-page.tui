@@ -1,0 +1,12 @@
+# A wide page read right to left, as only its <body> says: ArrowRight at its right end goes to what is there, and ArrowLeft scrolls to what lies further left.
+pages/sideways-rtl-page.html
+start:css=#near
+key:ArrowRight
+wait:500
+expect:css=#top
+start:css=#near
+key:ArrowLeft
+wait:600
+eval:(() => { if (scrollX > -250) throw new Error('scrollX ' + scrollX); return scrollX; })()
+key:ArrowLeft
+expect:css=#far

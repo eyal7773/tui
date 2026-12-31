@@ -1,0 +1,7 @@
+# A page that hides what is past its side, where a closed drawer is parked: ArrowRight at the edge stays, and does not slide the page over to the drawer.
+pages/sideways-parked-drawer.html
+start:css=#last
+key:ArrowRight
+wait:500
+expect:css=#last
+eval:(() => { const x = scrollX + document.body.scrollLeft; if (x) throw new Error('slid ' + x); return x; })()
