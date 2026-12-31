@@ -1,0 +1,20 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Any key goes to the message box</title>
+<style>
+  body { margin: 0; font: 15px sans-serif; }
+  .chat { display: block; width: 300px; height: 60px; border-bottom: 1px solid #ccc; }
+  #box { position: absolute; left: 400px; top: 400px; width: 400px; height: 40px; border: 1px solid #888; }
+</style></head>
+<body>
+  <!-- A key pressed outside the message box moves focus into it, Shift
+       alone too. A right-click on a chat is the page's. -->
+  <a class="chat" id="chat1" href="#1">Sample chat one</a>
+  <a class="chat" id="chat2" href="#2">Sample chat two</a>
+  <a class="chat" id="chat3" href="#3">Sample chat three</a>
+  <div><div id="box" contenteditable="true" role="textbox" aria-label="Message"></div></div>
+  <script>
+    window.clicked = '';
+    document.addEventListener('keydown', (e) => { if (e.target !== box) box.focus(); });
+    document.addEventListener('contextmenu', (e) => { clicked += e.target.id + ' '; e.preventDefault(); });
+  </script>
+</body></html>

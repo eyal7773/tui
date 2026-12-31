@@ -1,0 +1,43 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Folders that share one tab stop</title>
+<style>
+  body { margin: 0; font: 14px sans-serif; }
+  .apps { position: absolute; left: 0; top: 0; width: 68px; height: 600px; background: #e8eef7; }
+  .apps div { position: absolute; left: 0; width: 68px; height: 16px; text-align: center; cursor: pointer; }
+  .side { position: absolute; left: 80px; top: 144px; width: 240px; }
+  .folder { position: relative; height: 32px; }
+  .folder a { position: absolute; left: 52px; top: 8px; line-height: 16px; }
+  .open { position: absolute; left: 0; top: 6px; width: 20px; height: 20px; cursor: pointer; }
+  .mail { position: absolute; left: 324px; top: 112px; width: 900px; }
+  .mail div { height: 40px; cursor: pointer; border-bottom: 1px solid #ccc; box-sizing: border-box; }
+  .cards { position: absolute; left: 324px; top: 400px; }
+  .cards .pic { display: inline-block; width: 60px; height: 60px; background: #ddd; }
+</style></head>
+<body>
+  <!-- Each folder's link lies in boxes of its own, in two groups. Only the
+       first has the tab stop. -->
+  <div class="apps">
+    <div id="chat" role="heading" tabindex="-1" style="top:178px">Chat</div>
+    <div id="meet" role="heading" tabindex="-1" style="top:242px">Meet</div>
+  </div>
+  <div class="side">
+    <div><div><div class="folder"><div><span><a class="f" id="inbox" href="#inbox" tabindex="0">Inbox</a></span></div></div></div></div>
+    <div><div>
+      <div><div class="folder"><div><span><a class="f" id="starred" href="#starred" tabindex="-1">Starred</a></span></div></div></div>
+      <div><div class="folder"><div><span><a class="f" id="snoozed" href="#snoozed" tabindex="-1">Snoozed</a></span></div></div></div>
+      <div><div class="folder"><div><span><a class="f" id="sent" href="#sent" tabindex="-1">Sent</a></span></div></div></div>
+      <div><div class="folder"><div><span><a class="f" id="drafts" href="#drafts" tabindex="-1">Drafts</a></span></div></div></div>
+    </div></div>
+    <div><div><div class="folder"><div class="open" id="expand" role="link" tabindex="-1" aria-label="Expand Groups"></div><div><span><a class="f" id="groups" href="#groups" tabindex="-1">Groups</a></span></div></div></div></div>
+  </div>
+  <div class="mail">
+    <div role="button" tabindex="0" id="m1">First sample message</div>
+    <div role="button" tabindex="0" id="m2">Second sample message</div>
+    <div role="button" tabindex="0" id="m3">Third sample message</div>
+  </div>
+  <!-- A card's picture that repeats its title's link stays out. -->
+  <div class="cards">
+    <div><a class="c" id="pic" href="#card" tabindex="-1"><span class="pic">.</span></a></div>
+    <div><a class="c" id="card" href="#card" tabindex="0">A sample card</a></div>
+  </div>
+</body></html>

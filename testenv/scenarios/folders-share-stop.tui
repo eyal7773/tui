@@ -1,0 +1,17 @@
+# Links that share one tab stop, each deep in boxes of its own and in more than one group: ArrowLeft from the list reaches them, not the bar beyond, and up and down go through them. ArrowUp from the small arrow left of the names stays in their column. A picture that repeats a card's link is still no stop.
+pages/folders-share-stop.html
+start:css=#m3
+key:ArrowLeft
+expect:css=#snoozed
+key:ArrowUp
+expect:css=#starred
+key:ArrowUp
+expect:css=#inbox
+key:ArrowDown*4
+expect:css=#drafts
+start:css=#expand
+key:ArrowUp
+expect:css=#drafts
+start:css=#card
+key:ArrowUp
+expect-not:css=#pic

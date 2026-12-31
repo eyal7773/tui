@@ -1,0 +1,12 @@
+# A page that moves focus into its message box on any key, Shift alone too: Shift+F10 still right-clicks what was in the ring, which keeps the ring. Shift and a letter goes to the box, as the page meant.
+pages/shift-pulls-focus.html
+start:css=#chat1
+key:ArrowDown
+expect:css=#chat2
+key:Shift+F10
+expect:css=#chat2
+eval:(() => { if (clicked.trim() !== 'chat2') throw new Error('right-clicked: ' + clicked); return clicked; })()
+key:Control+ArrowDown
+expect:css=#chat3
+key:Shift+A
+eval:(() => { if (document.activeElement !== box || box.textContent !== 'A') throw new Error(document.activeElement.id + ':' + box.textContent); return 'typed'; })()

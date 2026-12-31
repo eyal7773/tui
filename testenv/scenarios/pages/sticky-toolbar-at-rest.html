@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>A sticky toolbar over a list</title>
+<style>
+  body { margin: 0; font: 14px sans-serif; }
+  header { height: 64px; position: relative; }
+  header button { position: absolute; top: 8px; height: 48px; width: 100px; left: 860px; }
+  .box { position: absolute; top: 64px; left: 100px; width: 1000px; height: 500px; overflow: auto; }
+  .bar { position: sticky; top: 0; height: 48px; background: #fff; z-index: 1; }
+  .bar button { position: absolute; top: 14px; height: 20px; width: 40px; }
+  .row { height: 40px; box-sizing: border-box; border-bottom: 1px solid #ccc; cursor: pointer; }
+</style></head>
+<body>
+  <!-- The toolbar sticks to the top of the box that scrolls, and lies there
+       from the start. -->
+  <header><button id="status">Status</button></header>
+  <div class="box">
+    <div class="bar"><button id="select" style="left:16px">All</button><button id="refresh" style="left:70px">New</button><button id="older" style="left:940px">Older</button></div>
+    <div id="rows"></div>
+  </div>
+  <script>
+    for (let i = 1; i <= 30; i++) rows.insertAdjacentHTML('beforeend', `<div class="row" role="button" tabindex="0" id="m${i}">Sample message ${i}</div>`);
+  </script>
+</body></html>

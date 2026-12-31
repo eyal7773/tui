@@ -1,0 +1,14 @@
+# ArrowUp from a list's first row reaches the toolbar above it, not the page's header beyond: the toolbar is sticky and at its edge, but nothing has scrolled, so it is plain content there. ArrowLeft from the toolbar's right end goes along it to its left end, though the header is nearer.
+pages/sticky-toolbar-at-rest.html
+start:css=#m2
+key:ArrowUp
+expect:css=#m1
+key:ArrowUp
+expect:css=#select
+key:ArrowRight
+expect:css=#refresh
+key:ArrowDown
+expect:css=#m1
+start:css=#older
+key:ArrowLeft
+expect:css=#refresh

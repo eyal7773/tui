@@ -1,0 +1,9 @@
+# A list with one row, whose tab stop the page moves to the row's checkbox: the row's own links (tabindex=-1) are still reached, the title first.
+pages/lone-list-row.html
+start:css=#pick
+key:ArrowRight
+expect:css=#title
+key:ArrowDown
+expect:css=#by
+key:ArrowUp
+expect:css=#title

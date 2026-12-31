@@ -158,6 +158,7 @@ class SpatialEngine {
         on(document, 'mousedown', (e) => {
             this.arrival = null;
             this.arrivedIn = null;
+            this.modifierFrom = null;
             this.videoMouse(e);
         }, { capture: true, passive: true });
         on(document, 'fullscreenchange', () => { if (this.videoFillsScreen()) this.goInVideo('fullscreen'); });
@@ -1749,6 +1750,9 @@ class SpatialEngine {
      * edge, such a box is plain content in its place. GitHub makes the header
      * of every file in a diff sticky, and ArrowDown from the file above went
      * past the header to the file's first line, and ArrowUp back past it.
+     * Nor is one stuck before anything has scrolled under it: Gmail's
+     * toolbar tops the list of messages, and ArrowUp from the first message
+     * went past Select, Refresh and More to the page's header.
      */
     restsInColumn(cand, ringRect, key) {
         if (key !== 'ArrowDown' && key !== 'ArrowUp') return false;
@@ -1758,9 +1762,24 @@ class SpatialEngine {
         if (box.left >= ringRect.right || box.right <= ringRect.left) return false;
         // A box stuck, or fixed, further up carries this one with it.
         for (let node = pinned; node; node = this.pinnedAncestor(this.composedParent(node))) {
-            if (!this.isUnstuck(node)) return false;
+            if (!this.isUnstuck(node) && !(key === 'ArrowUp' && this.sticksAtStart(node))) return false;
         }
         return true;
+    }
+
+    /**
+     * Is this a box sticky to the top of something not scrolled at all? It is
+     * then where the page laid it out, with nothing hidden under it.
+     */
+    sticksAtStart(node) {
+        const style = window.getComputedStyle(node);
+        if (style.position !== 'sticky' || style.top === 'auto') return false;
+        for (let box = this.composedParent(node); box && box !== document.body && box !== document.documentElement;
+            box = this.composedParent(box)) {
+            if (box.nodeType !== 1 || !/auto|scroll|hidden/.test(window.getComputedStyle(box).overflowY)) continue;
+            return box.scrollTop === 0;
+        }
+        return (window.scrollY || 0) === 0;
     }
 
     /** Is this pinned box a sticky one, clear of the edges it sticks to? */
@@ -1897,6 +1916,7 @@ class SpatialEngine {
         }
 
         // Ignore if user is typing in an input
+        this.undoModifierPull(e);
         const active = this.deepActiveElement();
 
         // Shift+F10 or the menu key: the right-click menu of what is in the
@@ -2065,6 +2085,34 @@ class SpatialEngine {
                 this.safeSendMessage({ type: 'METRIC_EVENT', payload: { action: 'ENTER', key: 'Enter' } });
             }
         }
+    }
+
+    /**
+     * Shift or Ctrl alone is the start of a key of ours, not of typing, but
+     * a page may answer it by going into its text box, as for a letter.
+     * Telegram does: with the ring on a chat, the Shift of Shift+F10 moved
+     * focus to the message box, and the F10 after it was the box's. When the
+     * key that follows, while it is held, is one of the ring's, the ring goes
+     * back first. Shift+A types in the box, as the page meant.
+     */
+    undoModifierPull(e) {
+        if (e.key === 'Shift' || e.key === 'Control') {
+            if (e.repeat) return;
+            const el = this.lastActiveElement;
+            const focus = this.deepActiveElement();
+            this.modifierFrom = this.isActiveMode && el && el === focus && !this.shouldTrapArrows(focus)
+                ? { el: el, at: e.timeStamp } : null;
+            return;
+        }
+        const from = this.modifierFrom;
+        this.modifierFrom = null;
+        if (!from || !(e.shiftKey || e.ctrlKey) || !from.el.isConnected) return;
+        const ours = (e.key && e.key.startsWith('Arrow')) ||
+            (window.TuiClickRules && window.TuiClickRules.opensContextMenu(e));
+        const active = this.deepActiveElement();
+        if (!ours || active === from.el || !this.shouldTrapArrows(active) || !(this.lastFocusAt >= from.at)) return;
+        LOG.event('focus', { result: 'pulled-by-modifier', el: LOG.describe(from.el), focused: LOG.describe(active) });
+        this.focusElement(from.el);
     }
 
     /**
@@ -4790,7 +4838,11 @@ class SpatialEngine {
                 best = between.find(s => window.TuiLineRules.isPassedOver(s.rect, upper, lower, rects) && clear(s)) || best;
             }
         }
-        if (best && !inMenu && mode !== 'extreme') best = this.restOfItem(scored, best, currentEl, key, clear) || best;
+        if (best && !inMenu && mode !== 'extreme') {
+            best = this.restOfItem(scored, best, currentEl, key, clear) ||
+                this.restOfColumn(scored, best, currentEl, currentRect, key, clear) ||
+                this.restOfBar(scored, best, currentEl, currentRect, key, clear) || best;
+        }
         let bestCandidate = best ? best.cand : null;
 
         // A box taller than the window, with stops of its own, is entered
@@ -4856,6 +4908,48 @@ class SpatialEngine {
         return scored.find(s => s.score <= best.score * ABOUT_AS_NEAR && this.composedContains(item, s.cand) &&
             (key === 'ArrowDown' ? s.rect.bottom <= best.rect.top + 5 : s.rect.top >= best.rect.bottom - 5) &&
             clear(s)) || null;
+    }
+
+    /**
+     * On a step up or down with nothing straight ahead: the stop of the
+     * ring's own side column that is about as near as best, which lies in
+     * another one, or null. In Gmail the arrow that opens Categories stands
+     * left of the folders' names, and ArrowUp from it went to Meet, in the
+     * bar of apps beside the folders, and not to Drafts just above.
+     */
+    restOfColumn(scored, best, currentEl, currentRect, key, clear) {
+        if (!currentEl || (key !== 'ArrowDown' && key !== 'ArrowUp') || !window.TuiLineRules) return null;
+        const ABOUT_AS_NEAR = 1.5;
+        const COLUMN_RATIO = 1 / 3;
+        if (window.TuiLineRules.sameLine(currentRect, best.rect, window.TuiLineRules.VERTICAL)) return null;
+        // The widest box around the ring that best is not in, a column wide at most.
+        let column = null;
+        for (let node = this.composedParent(currentEl); node && node !== document.body; node = this.composedParent(node)) {
+            if (node.nodeType !== 1) continue;
+            if (this.composedContains(node, best.cand) ||
+                node.getBoundingClientRect().width > window.innerWidth * COLUMN_RATIO) break;
+            column = node;
+        }
+        if (!column) return null;
+        const box = column.getBoundingClientRect();
+        if (best.rect.right > box.left && best.rect.left < box.right) return null;
+        return scored.find(s => s.score <= best.score * ABOUT_AS_NEAR && this.composedContains(column, s.cand) &&
+            clear(s)) || null;
+    }
+
+    /**
+     * On a step left or right about to leave the ring's row: the next stop
+     * on that row in the ring's own pinned bar, or null. Gmail's toolbar has
+     * its buttons at both ends, and ArrowLeft from the right end climbed to
+     * the page's header, which was nearer than the buttons at the left.
+     */
+    restOfBar(scored, best, currentEl, currentRect, key, clear) {
+        if (!currentEl || (key !== 'ArrowLeft' && key !== 'ArrowRight') || !window.TuiLineRules) return null;
+        const inRow = (rect) => window.TuiLineRules.sameLine(currentRect, rect, window.TuiLineRules.HORIZONTAL);
+        if (inRow(best.rect)) return null;
+        const bar = this.pinnedAncestor(currentEl);
+        if (!bar || this.composedContains(bar, best.cand)) return null;
+        return scored.find(s => s.score < Infinity && inRow(s.rect) && this.composedContains(bar, s.cand) && clear(s)) || null;
     }
 
     /**
@@ -5124,6 +5218,31 @@ class SpatialEngine {
             if (hasRovingSiblings) return true;
         }
 
+        return this.isRovingLink(el);
+    }
+
+    /**
+     * Is el one of a menu's links that share one tab stop, however deep each
+     * lies in boxes of its own? Gmail's folders do: Inbox has the 0, and
+     * Starred, Snoozed, Sent and Drafts have -1, each seven boxes down and
+     * not all in the same group. ArrowLeft from the messages passed them all
+     * for the bar of apps beyond. The links look the same (one class), lead
+     * to different places, and exactly one of them has the stop. A card's
+     * picture that repeats its title's link leads where the title does, and
+     * a list of cards has a stop in every card.
+     */
+    isRovingLink(el) {
+        if (el.tagName !== 'A' || !el.classList.length || !el.getAttribute('href') || !el.textContent.trim()) return false;
+        const LEVELS = 10;
+        const alike = `a[href].${CSS.escape(el.classList[0])}`;
+        let box = el.parentElement;
+        for (let depth = 0; box && box !== document.body && depth < LEVELS; depth++, box = box.parentElement) {
+            const links = Array.from(box.querySelectorAll(alike)).filter(a => a.className === el.className);
+            const stops = links.filter(a => a.getAttribute('tabindex') !== '-1');
+            if (!stops.length) continue;
+            return stops.length === 1 && stops[0].getAttribute('tabindex') === '0' &&
+                links.every(a => a === el || a.href !== el.href);
+        }
         return false;
     }
 
@@ -5159,7 +5278,14 @@ class SpatialEngine {
         const list = row.parentElement;
         if (!list) return false;
         const rows = Array.from(list.children).filter(s => s !== row && s.tagName === row.tagName);
-        if (!rows.length) return false;
+        if (!rows.length) {
+            // The only row of its list, with the stop on something inside it.
+            // GitHub's pull requests, filtered down to one, moved the stop to
+            // the row's checkbox once the ring was there, and the title that
+            // opens the pull request could not be reached any more.
+            return (row.tagName === 'LI' || row.getAttribute('role') === 'listitem') && !row._tui_tabindex &&
+                row.getAttribute('tabindex') === '-1' && !!row.querySelector('[tabindex="0"]');
+        }
         if (rows.some(s => s.getAttribute('tabindex') === '0')) return true;
         let stopRow = list.querySelector('[tabindex="0"]');
         while (stopRow && stopRow.parentElement !== list) stopRow = stopRow.parentElement;

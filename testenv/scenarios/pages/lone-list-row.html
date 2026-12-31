@@ -1,0 +1,24 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>A list with one row</title>
+<style>
+  body { margin: 0; font: 15px sans-serif; }
+  .filters { margin: 20px 0 0 300px; }
+  ul { list-style: none; margin: 10px 0 0 300px; padding: 0; width: 800px; }
+  li { position: relative; border: 1px solid #ccc; height: 60px; }
+  li input { position: absolute; left: 10px; top: 10px; margin: 0; width: 16px; height: 16px; }
+  li h3 { position: absolute; left: 60px; top: 8px; margin: 0; font-size: 15px; }
+  li .by { position: absolute; left: 110px; top: 35px; }
+</style></head>
+<body>
+  <!-- A list filtered down to one row. When focus comes into the row, the
+       page moves the one tab stop from the row to its checkbox. -->
+  <div class="filters"><a id="open" href="#open">Open</a></div>
+  <ul>
+    <li id="row" tabindex="0"><h3><a id="title" href="#item" tabindex="-1">Sample change to a page</a></h3>
+      <input id="pick" type="checkbox" aria-label="Select" tabindex="-1">
+      <div class="by">by <a id="by" href="#u" tabindex="-1">sample-user</a></div></li>
+  </ul>
+  <script>
+    row.addEventListener('focusin', () => { row.tabIndex = -1; pick.tabIndex = 0; });
+  </script>
+</body></html>
