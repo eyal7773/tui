@@ -23,6 +23,8 @@
   const MODAL = 'dialog:modal, [aria-modal="true"]';
   const PAGE_STEP = 8;
   const GAP = 12;
+  // How much of a place has to be in view for it to be seen.
+  const LEAST = 60;
   // Windows away: from here on a look jumps rather than scrolls.
   const FAR = 2;
 
@@ -50,7 +52,18 @@
         !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false;
       const r = el.getBoundingClientRect();
       // Smaller, or left of the page, is text for screen readers only.
-      return r.width >= 8 && r.height >= 8 && r.right + window.scrollX > 0 && r.bottom + window.scrollY > 0;
+      if (r.width < 8 || r.height < 8) return false;
+      let right = r.right + window.scrollX;
+      let bottom = r.bottom + window.scrollY;
+      // What a box has scrolled past is not off the page: the box scrolls back.
+      for (let box = this.engine.composedParent(el); box && (right <= 0 || bottom <= 0); box = this.engine.composedParent(box)) {
+        if (box.nodeType !== 1 || box === document.body || box === document.documentElement) continue;
+        bottom += Math.max(0, box.scrollTop);
+        if (!box.scrollLeft && box.scrollWidth <= box.clientWidth) continue;
+        // Laid out from the right, scrollLeft runs from the far end to 0.
+        right += box.scrollLeft + (getComputedStyle(box).direction === 'rtl' ? box.scrollWidth - box.clientWidth : 0);
+      }
+      return right > 0 && bottom > 0;
     }
 
     nameOf(el) {
@@ -386,14 +399,60 @@
       const under = this.panelOver(r);
       const first = Math.max(covered.top, under);
       const lowest = small ? window.innerHeight - covered.bottom - r.height : (window.innerHeight + under) / 2;
-      if (r.top >= first && r.top <= lowest) return;
+      const box = this.boxAround(el);
+      const inBox = !box || (r.top >= box.getBoundingClientRect().top && r.top + Math.min(r.height, LEAST) <= box.getBoundingClientRect().bottom);
+      if (r.top >= first && r.top <= lowest && inBox) return;
       // A short heading fits beside the list, but what it heads does not.
       const aim = this.isOpen && place.kind === 'heading'
         ? Math.max(first, this.panel.getBoundingClientRect().bottom) : first;
+      if (box) {
+        this.revealInBox(el, box, aim, behavior);
+        return;
+      }
+      this.scrollTo(el, aim, small && !under ? 'center' : 'start', behavior);
+    }
+
+    /** The nearest box around el that scrolls up and down, or null: the window does. */
+    boxAround(el) {
+      for (let node = this.engine.composedParent(el); node && node !== document.body && node !== document.documentElement;
+        node = this.engine.composedParent(node)) {
+        if (node.nodeType === 1 && node.scrollHeight > node.clientHeight + 1 &&
+          /auto|scroll|overlay/.test(getComputedStyle(node).overflowY)) return node;
+      }
+      return null;
+    }
+
+    /**
+     * Scrolls el to aim, or to the top of its box where that is lower. By hand:
+     * scrollIntoView counts its margin from the top of the box, not of the
+     * window, and in a box low in the window the place ended up below its foot.
+     */
+    revealInBox(el, box, aim, behavior) {
+      const shows = () => {
+        const b = box.getBoundingClientRect();
+        return Math.min(b.bottom, window.innerHeight) - Math.max(b.top, aim) >= Math.min(el.offsetHeight || 0, LEAST) + GAP;
+      };
+      // The box itself is out of the window, or behind the list.
+      if (!shows()) this.scrollTo(box, aim, 'start', 'instant');
+      // Something in the box hides el as well, such as a carousel.
+      const r = el.getBoundingClientRect();
+      for (let node = this.engine.composedParent(el); node && node !== box; node = this.engine.composedParent(node)) {
+        if (node.nodeType !== 1 || getComputedStyle(node).overflow === 'visible') continue;
+        const n = node.getBoundingClientRect();
+        if (r.right > n.left && r.left < n.right && r.bottom > n.top && r.top < n.bottom) continue;
+        el.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' });
+        break;
+      }
+      const top = Math.max(aim, box.getBoundingClientRect().top) + GAP;
+      box.scrollBy({ top: el.getBoundingClientRect().top - top, behavior: behavior });
+    }
+
+    /** scrollIntoView, with el kept this far below the top of what scrolls. */
+    scrollTo(el, below, block, behavior) {
       const saved = el.style.scrollMarginTop;
       const styled = el.hasAttribute('style');
-      el.style.scrollMarginTop = `${aim + GAP}px`;
-      el.scrollIntoView({ behavior: behavior, block: small && !under ? 'center' : 'start', inline: 'nearest' });
+      el.style.scrollMarginTop = `${below + GAP}px`;
+      el.scrollIntoView({ behavior: behavior, block: block, inline: 'nearest' });
       el.style.scrollMarginTop = saved;
       // In an editor an empty style="" would be a change to the document.
       // Asked for first: Chrome writes the attribute only when it is read,

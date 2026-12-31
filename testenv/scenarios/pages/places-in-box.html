@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Places in boxes that scroll</title>
+<style>
+  body { margin: 0; font: 16px sans-serif; }
+  .box { position: absolute; overflow: auto; border: 1px solid; }
+  #small { left: 420px; width: 560px; top: 540px; height: 240px; }
+  #tall { left: 0; width: 1300px; top: 64px; bottom: 0; }
+  .second #small, body:not(.second) #tall { display: none; }
+  h2 { margin: 0; }
+  p { height: 400px; margin: 0; }
+</style>
+</head>
+<body>
+  <button id="top">Start</button>
+  <div class="box" id="small"></div>
+  <div class="box" id="tall"></div>
+  <script>
+    for (const id of ['small', 'tall']) {
+      document.getElementById(id).innerHTML = Array.from({ length: 8 }, (_, i) => `<h2 id="${id}${i}">Part ${i}</h2><p></p>`).join('');
+    }
+    // Where a heading is, against the list and the box it is in.
+    function seen(id) {
+      const list = document.getElementById('tui-places').getBoundingClientRect().bottom;
+      const at = document.getElementById(id).getBoundingClientRect();
+      const box = document.getElementById(id).parentElement.getBoundingClientRect();
+      const what = `${id} at ${Math.round(at.top)}, list ends ${Math.round(list)}, box ${Math.round(box.top)}-${Math.round(box.bottom)}`;
+      if (at.top < Math.max(list, box.top) || at.bottom > box.bottom || at.top > Math.max(list, box.top) + 40) throw new Error(what);
+      return what;
+    }
+  </script>
+</body>
+</html>

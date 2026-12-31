@@ -1,0 +1,24 @@
+# Go to… looking at a place in a box that scrolls: it is seen in the box, just below the list, and one scrolled past is still listed, whether the box is a small one low in the window or an app's column under a top bar.
+pages/places-in-box.html
+start:css=#top
+key:Control+q
+key:Home
+key:ArrowDown*5
+wait:800
+eval:seen('small5')
+key:Escape
+eval:document.body.classList.add('second')
+key:Control+q
+key:Home
+key:ArrowDown*5
+wait:800
+eval:seen('tall5')
+key:Enter
+wait:300
+eval:(() => { const t = document.getElementById('tall5').getBoundingClientRect().top; if (t < 64 || t > 110) throw new Error('at ' + t); return 'after Enter at ' + Math.round(t); })()
+key:Control+q
+eval:(() => { const n = document.querySelectorAll('.tui-places-name').length; if (n !== 8) throw new Error(n + ' listed'); return '8 listed'; })()
+key:Home
+wait:800
+key:Enter
+expect-ring:css=#tall0
