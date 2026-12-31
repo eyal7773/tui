@@ -1,6 +1,8 @@
 # The lesson that opens on install (docs/learn/) is done with the extension itself: each step
 # ends when the ring gets where the page marked, the window scrolls with Shift, digits are
-# selected, F10's menu shows, and Esc closes it. An arrow the page sees after Esc handed it the
+# selected, F10's menu shows, and Esc closes it. Last, Ctrl+Q opens the list, the arrow looks at
+# the far grapes and Enter goes there; closing the list, going past the row or typing lights the
+# way back. An arrow the page sees after Esc handed it the
 # keys lights Esc, which takes them back. A wrong key (the plain arrow where Shift scrolls)
 # lights the way back, and the lesson goes on from there.
 ../../docs/learn/index.html
@@ -63,7 +65,44 @@ key:F10
 wait:400
 eval:lit('Escape')
 key:Escape
-wait:500
+wait:1000
+eval:lit('Control+Q')
+eval:(() => { if (document.activeElement.id !== 'item5') throw new Error('at ' + document.activeElement.id); return 'at item5'; })()
+shot:learn-goto
+key:Control+q
+wait:400
+eval:lit('ArrowDown')
+eval:(() => { const p = document.getElementById('tui-places').getBoundingClientRect(); for (const q of ['.app', '.keys']) { const r = document.querySelector(q).getBoundingClientRect(); if (r.top < p.bottom || r.bottom > innerHeight) throw new Error(q + ' ' + r.top + '-' + r.bottom + ', list to ' + p.bottom); } return 'list to ' + Math.round(p.bottom); })()
+key:Escape
+wait:400
+eval:lit('Control+Q')
+key:Control+q
+key:x
+wait:400
+eval:lit('Escape')
+key:Escape
+key:Control+q
+key:ArrowDown
+wait:400
+eval:lit('ArrowDown')
+key:Enter
+wait:400
+eval:lit('Control+Q')
+key:Escape
+wait:400
+key:Control+q
+wait:300
+eval:(() => { if (!document.querySelector('.key[data-key=Escape]').classList.contains('hint')) throw new Error('Esc not lit'); return 'Esc lit for Ctrl+Q'; })()
+key:Escape
+key:Control+q
+key:Home
+key:ArrowDown*2
+wait:800
+eval:lit('Enter')
+eval:(() => { const r = document.getElementById('grapes').getBoundingClientRect(), b = document.getElementById('scene3').getBoundingClientRect(); if (r.top < b.top || r.top > b.bottom - 60) throw new Error('grapes at ' + r.top + ', box ' + b.top + '-' + b.bottom); return 'grapes in view'; })()
+shot:learn-look
+key:Enter
+wait:700
 eval:(() => { if (!document.body.classList.contains('finished')) throw new Error('not finished: ' + (document.querySelector('.key.now') || {}).dataset.key); return document.getElementById('elapsed').textContent; })()
 shot:learn-lesson
 key:ArrowDown

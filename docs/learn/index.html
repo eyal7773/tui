@@ -14,7 +14,7 @@
     the ring gets there. Keys are watched from the window's capture phase,
     which runs before the extension takes them, so pressing any key lights
     its cap. A step is done by what happened (focus, a click, a scroll, text
-    selected, the extension's menu shown), not by which key was pressed. The
+    selected, the extension's menu or its list shown), not by which key was pressed. The
     one exception is scrolling: the plain arrow scrolls too, by moving the
     ring, so that step also asks that Shift was held.
   -->
@@ -101,12 +101,41 @@
 
     .rows { padding: 10px; display: grid; gap: 8px; }
 
-    /* The second part of the lesson takes the place of the first, at the same
-       size, and scrolls inside it. */
+    .stage { display: flex; flex-direction: column; align-items: center; gap: 28px; width: 100%; flex: none; }
+
+    /* The last part opens the extension's list near the top of the window, over
+       where the practice window and the keyboard were. They make room for it,
+       and stand side by side where they can, so all three are in view. */
+    body.low .stage { margin-top: 232px; }
+    body.low.finished .stage { margin-top: 0; }
+
+    @media (min-width: 540px) {
+      body.low .stage { flex-direction: row; justify-content: center; align-items: flex-start; }
+      body.low .app { flex: 0 1 560px; min-width: 0; }
+      body.low .keys { flex: none; }
+    }
+
+    @media (min-width: 540px) and (max-width: 799px) {
+      body.low .keys { zoom: 0.6; }
+    }
+
+    /* The other parts of the lesson take the place of the first, at the same
+       size, and scroll inside it. */
     .scenes { position: relative; }
-    #scene2 { display: none; position: absolute; inset: 0; overflow-y: auto; align-content: start; }
-    .scenes.second #scene1 { visibility: hidden; }
-    .scenes.second #scene2 { display: grid; }
+    #scene2, #scene3 { display: none; position: absolute; inset: 0; overflow-y: auto; align-content: start; }
+    .scenes.second #scene1, .scenes.third #scene1 { visibility: hidden; }
+    .scenes.second #scene2, .scenes.third #scene3 { display: grid; }
+
+    /* A place to go to: its name in the list is the picture itself. */
+    .place {
+      position: relative;
+      display: grid;
+      place-items: center;
+      height: 150px;
+      margin: 0;
+      border-radius: 8px;
+      font: 84px/1 "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+    }
 
     .card {
       position: relative;
@@ -249,10 +278,11 @@
     .keys {
       display: grid;
       grid-template-columns: repeat(7, 52px);
-      grid-template-rows: 52px 52px 52px;
+      grid-template-rows: 52px 52px 52px 52px;
       gap: 8px;
       grid-template-areas:
         "esc f10 .   .  .  .   ."
+        ".   q   .   .  .  .   ."
         "shift shift . up .  .   ."
         "ctrl .  lf  dn rt .   enter";
     }
@@ -281,6 +311,7 @@
     .key[data-key="ArrowRight"] { grid-area: rt; }
     .key[data-key="Enter"] { grid-area: enter; font-size: 13px; }
 
+    .key[data-key="Q"] { grid-area: q; }
     .key[data-key="Shift"] { grid-area: shift; font-size: 14px; }
     .key[data-key="Control"] { grid-area: ctrl; font-size: 14px; }
 
@@ -491,6 +522,7 @@
     <img src="../icon.png" alt=""> Chrome Web Store ↗
   </a>
 
+  <div class="stage">
   <div class="app" role="group" aria-label="Practice">
     <div class="bar" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="scenes">
@@ -540,6 +572,11 @@
           <button class="item" id="digits" type="button">12345</button>
         </div>
       </div>
+      <div class="rows" id="scene3">
+        <h2 class="place" id="apple" style="background:#f7d9d3">🍎</h2>
+        <h2 class="place" id="lemon" style="background:#f8edc0">🍋</h2>
+        <h2 class="place" id="grapes" style="background:#e2d6f0">🍇</h2>
+      </div>
       <div class="more" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6" /></svg></div>
     </div>
   </div>
@@ -552,8 +589,10 @@
     <div class="key arrow" data-key="ArrowDown">↓</div>
     <div class="key arrow" data-key="ArrowRight">→</div>
     <div class="key" data-key="Enter">Enter</div>
+    <div class="key" data-key="Q">Q</div>
     <div class="key" data-key="Shift">⇧ Shift</div>
     <div class="key" data-key="Control">Ctrl</div>
+  </div>
   </div>
 
   <div class="dots" aria-hidden="true"></div>
@@ -588,6 +627,27 @@
         return !!m && m.classList.contains('tui-menu-visible');
       };
 
+      // The extension's list, Go to…, and the row chosen in it.
+      var placesShown = function () { return !!$('tui-places'); };
+      var chosen = function () {
+        var name = document.querySelector('.tui-places-selected .tui-places-name');
+        return name ? name.textContent : '';
+      };
+      var typedInPlaces = function () { return !document.querySelector('.tui-places-query.tui-places-empty'); };
+      var atGrapes = function () { return placesShown() && chosen() === $('grapes').textContent; };
+      // An older version of the extension has no Ctrl+Q; its menu says it has.
+      var hasGoTo = function () { return !!document.querySelector('.tui-menu-item[data-key]'); };
+      // Rows between the places, so the way there with the arrows is long.
+      ['lemon', 'grapes'].forEach(function (id) {
+        for (var i = 0; i < 6; i++) {
+          var row = $('item' + (i % 3 + 1)).parentNode.cloneNode(true);
+          row.querySelector('.star').remove();
+          row.querySelector('.item').removeAttribute('id');
+          $('scene3').insertBefore(row, $(id));
+        }
+      });
+      document.querySelector('#scene3 .item').id = 'item5';
+
       // On a Mac, Ctrl+↓ belongs to the system and may never reach the page,
       // so going inside an item is left out there, and the card with it.
       var mac = /mac/i.test(navigator.platform || '');
@@ -609,41 +669,56 @@
         return $('digits').textContent.length - sel.anchorOffset >= WANTED_DIGITS;
       };
       var withShift = false; // Whether Shift was held at the last arrow
-      var lastIn = null; // Where the ring last was in the second scene
+      var lastIn = null; // Where the ring last was in this scene, after the first
 
       // Each step: the keys that do it, where the ring should be, and what
       // tells that it happened. A step is done by its outcome, so a user who
       // gets there another way is not held back. `from` is where the ring has
       // to be for the keys to do it: with the ring elsewhere, the arrow that
-      // leads there lights up instead (see detour).
+      // leads there lights up instead (see detour). `holds` is what an earlier
+      // step did and this one needs: when it is undone, as when Esc closes the
+      // list, the lesson goes back to that step.
       var steps = [
         { keys: ['ArrowDown'], target: 'item3', done: function (ev) { return ev.type === 'focus' && ev.el === $('item3'); } },
         { keys: ['ArrowRight'], target: 'star3', done: function (ev) { return ev.type === 'focus' && ev.el === $('star3'); } },
         { keys: ['Enter'], target: 'star3', done: function (ev) { return ev.type === 'click' && ev.el === $('star3'); } },
         {
-          keys: ['Control', 'ArrowDown'], target: 'heart', second: true, inside: true,
+          keys: ['Control', 'ArrowDown'], target: 'heart', scene: 2, inside: true,
           from: function (el) { return el === $('card'); }, back: 'card',
           done: function (ev) { return ev.type === 'focus' && ev.el !== $('card') && $('card').contains(ev.el); }
         },
         {
-          keys: ['Shift', 'ArrowDown'], second: true, more: true,
+          keys: ['Shift', 'ArrowDown'], scene: 2, more: true,
           from: function (el) { return el !== $('digits'); }, back: mac ? 'item4' : 'card',
           done: function (ev) { return ev.type === 'scroll' && withShift && document.activeElement !== $('digits') && digitsShown(); }
         },
-        { keys: ['ArrowDown'], target: 'digits', second: true, done: function (ev) { return ev.type === 'focus' && ev.el === $('digits'); } },
+        { keys: ['ArrowDown'], target: 'digits', scene: 2, done: function (ev) { return ev.type === 'focus' && ev.el === $('digits'); } },
         {
-          keys: ['Shift', 'ArrowRight'], target: 'digits', second: true, text: true,
+          keys: ['Shift', 'ArrowRight'], target: 'digits', scene: 2, text: true,
           from: function (el) { return el === $('digits'); }, back: 'digits',
           done: function (ev) { return ev.type === 'select' && inTextMode() && selectedDigits() >= WANTED_DIGITS; }
         },
-        { keys: ['Escape'], second: true, text: true, done: function (ev) { return ev.type === 'page' && !inTextMode(); } },
-        { keys: ['F10'], second: true, done: function (ev) { return ev.type === 'page' && menuShown(); } },
-        { keys: ['Escape'], second: true, done: function (ev) { return ev.type === 'page' && !menuShown(); } }
-      ].filter(function (s) { return !(mac && s.inside); });
+        { keys: ['Escape'], scene: 2, text: true, done: function (ev) { return ev.type === 'page' && !inTextMode(); } },
+        { keys: ['F10'], scene: 2, done: function (ev) { return ev.type === 'page' && menuShown(); } },
+        { keys: ['Escape'], scene: 2, done: function (ev) { return ev.type === 'page' && !menuShown(); } }
+      ].concat(mac ? [
+        // Cmd+Q next to it closes the browser, so there it is from the menu,
+        // where Go to… is the first item.
+        { keys: ['F10'], scene: 3, done: function () { return menuShown() || placesShown(); } },
+        { keys: ['Enter'], scene: 3, holds: function () { return menuShown() || placesShown(); }, done: placesShown }
+      ] : [
+        { keys: ['Control', 'Q'], scene: 3, done: placesShown }
+      ], [
+        { keys: ['ArrowDown'], target: 'grapes', scene: 3, holds: placesShown, done: atGrapes },
+        {
+          keys: ['Enter'], target: 'grapes', scene: 3, holds: atGrapes,
+          done: function (ev) { return ev.type === 'focus' && ev.el === $('grapes'); }
+        }
+      ]).filter(function (s) { return !(mac && s.inside); });
 
       if (mac) {
         $('card').style.display = 'none';
-        capOf('Control').style.visibility = 'hidden';
+        capOf('Control').style.visibility = capOf('Q').style.visibility = 'hidden';
       }
 
       var at = 0;
@@ -652,11 +727,23 @@
       var dots = document.querySelector('.dots');
       steps.forEach(function () { dots.appendChild(document.createElement('i')); });
 
+      // Q by its letter, or by its place where the letters are not Latin ones.
+      function nameOf(e) {
+        var key = String(e.key || '');
+        return /^q$/i.test(key) || (e.code === 'KeyQ' && !/^[a-z]$/i.test(key)) ? 'Q' : key;
+      }
+
       function capOf(key) { return document.querySelector('.key[data-key="' + key + '"]'); }
 
       // What to press first when the step's own keys would not do it from here:
       // Esc out of text mode, or the arrow back to where the step starts.
       function detour(step) {
+        if (step.target === 'grapes' && placesShown() && !atGrapes()) {
+          // Something typed has filtered the list; or past the row, or before it.
+          var names = Array.from(document.querySelectorAll('.tui-places-name')).map(function (n) { return n.textContent; });
+          if (typedInPlaces()) return { keys: ['Escape'] };
+          return names.indexOf(chosen()) > names.indexOf($('grapes').textContent) ? { keys: ['ArrowUp'], target: 'grapes' } : null;
+        }
         if (inTextMode() && (!step.text || (step.from && !canSelect()))) return { keys: ['Escape'] };
         var el = document.activeElement;
         if (inTextMode() || !step.from || step.from(el)) return null;
@@ -665,20 +752,25 @@
         return { keys: [below ? 'ArrowDown' : 'ArrowUp'], target: step.back };
       }
 
-      function sceneIsSecond() { return document.querySelector('.scenes').classList.contains('second'); }
+      var scene = 1;
 
       // Swaps the practice window's content, and puts the ring in the new one.
-      function showScene(second) {
-        if (sceneIsSecond() === second) return;
-        document.querySelector('.scenes').classList.toggle('second', second);
-        box.scrollTop = 0;
-        $(second ? 'item4' : 'item1').focus();
+      function showScene(wanted) {
+        if (scene === wanted) return;
+        scene = wanted;
+        var scenes = document.querySelector('.scenes');
+        scenes.classList.toggle('second', scene === 2);
+        scenes.classList.toggle('third', scene === 3);
+        document.body.classList.toggle('low', scene === 3);
+        box.scrollTop = $('scene3').scrollTop = 0;
+        $(['item1', 'item4', 'item5'][scene - 1]).focus();
       }
 
       function paint() {
         clearTimeout(painting);
+        while (steps[at] && steps[at].holds && !steps[at].holds()) at--;
         var step = steps[at];
-        if (step) showScene(!!step.second);
+        if (step) showScene(step.scene || 1);
         document.querySelectorAll('.target').forEach(function (el) { el.classList.remove('target'); });
         document.querySelectorAll('.key').forEach(function (k) { k.classList.remove('now', 'ok'); });
         steps.forEach(function (s, i) {
@@ -709,13 +801,28 @@
         if (!step.done(ev)) {
           // Not there yet, but the ring or the mode may have changed, and with
           // it what to press next.
-          if (step.second && ev.type !== 'page' && sceneIsSecond()) paintSoon(100);
+          if (step.scene === scene && scene > 1 && (ev.type !== 'page' || placesChanged())) paintSoon(100);
           return;
+        }
+        // The extension is there for sure, so what it has not, it is too old for.
+        if (at === 0 && !hasGoTo()) {
+          steps = steps.filter(function (s) { return s.scene !== 3; });
+          while (dots.children.length > steps.length) dots.lastChild.remove();
         }
         at++;
         // A short beat, so the ✓ is seen before the next key lights up; a
         // longer one before the window's content changes.
-        paintSoon(steps[at] && !!steps[at].second !== !!step.second ? 700 : 250);
+        paintSoon(steps[at] && steps[at].scene !== step.scene ? 700 : 250);
+      }
+
+      // Whether the list or the menu is not as it was. Painting changes classes
+      // too, and must not lead to painting again.
+      var placesWere = '';
+      function placesChanged() {
+        var now = [menuShown(), placesShown(), chosen()].join();
+        var changed = now !== placesWere;
+        placesWere = now;
+        return changed;
       }
 
       function finish() {
@@ -747,7 +854,7 @@
       document.addEventListener('focusin', function (e) {
         var hint = capOf('Escape');
         if (hint.classList.contains('hint')) hint.classList.remove('hint');
-        if (box.contains(e.target)) lastIn = e.target;
+        if (box.contains(e.target) || $('scene3').contains(e.target)) lastIn = e.target;
         advance({ type: 'focus', el: e.target });
       });
       document.addEventListener('click', function (e) {
@@ -767,20 +874,20 @@
       // document, so every key is seen here, even the ones it keeps.
       window.addEventListener('keydown', function (e) {
         if (!startedAt) startedAt = Date.now();
-        var cap = capOf(e.key);
+        var cap = capOf(nameOf(e));
         if (cap) cap.classList.add('down');
         if (e.key === 'Escape') cap.classList.remove('hint');
         if (e.key.indexOf('Arrow') === 0) {
           withShift = e.shiftKey;
           // Esc took the ring off the page. Put it back where it was, or the
           // arrows would start from the page and not from this window.
-          if (sceneIsSecond() && document.activeElement === document.body && lastIn && !inTextMode() && !menuShown()) lastIn.focus();
+          if (scene > 1 && document.activeElement === document.body && lastIn && !inTextMode() && !menuShown() && !placesShown()) lastIn.focus();
           // Already scrolled to the end, with the wheel: no scroll follows.
           if (e.shiftKey && e.key === 'ArrowDown') advance({ type: 'scroll' });
         }
       }, true);
       window.addEventListener('keyup', function (e) {
-        var cap = capOf(e.key);
+        var cap = capOf(nameOf(e));
         if (cap) cap.classList.remove('down');
       }, true);
       // A key let go in another window is never seen going up.
@@ -788,12 +895,12 @@
         document.querySelectorAll('.key.down').forEach(function (k) { k.classList.remove('down'); });
       });
 
-      // An arrow that gets all the way back up to the window was not taken by
+      // An arrow, or Ctrl+Q, that gets all the way back up to the window was not taken by
       // the extension. With its ring on the page, the keys were handed to the
       // page (Esc), and Esc takes them back. With no ring at all, the extension
       // is not installed.
       window.addEventListener('keydown', function (e) {
-        if (e.key.indexOf('Arrow') !== 0 || e.defaultPrevented) return;
+        if ((e.key.indexOf('Arrow') !== 0 && !(e.ctrlKey && nameOf(e) === 'Q')) || e.defaultPrevented) return;
         if ($('tui-spotlight')) {
           capOf('Escape').classList.add('hint');
         } else {
