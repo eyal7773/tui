@@ -1,6 +1,7 @@
 /**
- * F10 > Go to…: a list of the page's areas and headings (see
- * places-rules.js), to go far in a few keys.
+ * Go to… (Ctrl+Q, or F10 > Go to…): a search line over the page with its areas
+ * and headings under it (see places-rules.js), to go far in a few keys. Typing
+ * finds its links and buttons too.
  *
  * The arrows show each place on the page behind the list, Enter goes there,
  * and Esc puts the page and the ring back as they were. Focus does not move
@@ -14,6 +15,10 @@
   const SELECTOR = 'main, nav, search, aside, footer, h1, h2, h3, h4, h5, h6, textarea, input, [contenteditable], ' +
     '[role="main"], [role="navigation"], [role="search"], [role="complementary"], [role="contentinfo"], ' +
     '[role="heading"], [role="feed"], [role="grid"], [role="treegrid"], [role="tree"], [role="listbox"]';
+  // Found by typing only: there are too many to list.
+  const LINKS = 'a[href], button, summary, input[type="button"], input[type="submit"], input[type="reset"], ' +
+    '[role="link"], [role="button"], [role="tab"], [role="menuitem"]';
+  const MAX_LINKS = 10;
   const OURS = '#tui-places, #tui-menu-container, #tui-help';
   const MODAL = 'dialog:modal, [aria-modal="true"]';
   const PAGE_STEP = 8;
@@ -89,6 +94,8 @@
       const found = [];
       const headings = [];
       const searches = [];
+      this.scopes = dialog ? [dialog, ...shadows] : [document, ...shadows];
+      this.links = null;
       for (const scope of dialog ? [dialog] : [document, ...shadows]) {
         for (const el of scope.querySelectorAll(SELECTOR)) {
           const place = rules.placeOf(el);
@@ -138,13 +145,65 @@
       this.headings = headings.filter((h, i) => !i || h.name !== headings[i - 1].name);
     }
 
+    /** The page's links and buttons by name, read when the first letter is typed. */
+    collectLinks() {
+      this.links = [];
+      for (const scope of this.scopes) {
+        for (const el of scope.querySelectorAll(LINKS)) {
+          if (el.disabled || el.isContentEditable || el.closest(OURS)) continue;
+          // innerText puts a space between the parts of a card, and is slow.
+          const text = squeeze(el.childElementCount ? el.innerText : el.textContent);
+          const given = this.nameOf(el) || squeeze(el.title) || (el.tagName === 'INPUT' && squeeze(el.value)) ||
+            squeeze((el.querySelector('img[alt]') || {}).alt);
+          // A button that says × is called Close by its label.
+          const name = /\p{L}/u.test(text) ? text : given || text;
+          if (name) this.links.push({ kind: 'link', el: el, name: name, also: given });
+        }
+      }
+    }
+
+    /** Is this link one of these headings, which are listed by themselves? */
+    isHeadingLink(link, headings) {
+      return headings.some(({ place: h }) => link.el.contains(h.el) || (h.name === link.name && h.el.contains(link.el)));
+    }
+
+    /**
+     * What answers to the query, the best first: in its group, and the groups by
+     * the best in each.
+     */
+    find(query) {
+      const rank = window.TuiPlacesRules.rank;
+      const sorted = (places) => places.map((place) => ({ place: place, rank: rank(place, query) }))
+        .filter((found) => found.rank >= 0).sort((a, b) => a.rank - b.rank);
+      if (!this.links) this.collectLinks();
+      const headings = sorted(this.headings);
+      const links = [];
+      const seen = new Set();
+      this.moreLinks = false;
+      for (const found of sorted(this.links)) {
+        const el = found.place.el;
+        const same = el.href ? `${found.place.name} ${el.href}` : el;
+        if (seen.has(same) || !this.isShown(el) || this.isHeadingLink(found.place, headings)) continue;
+        this.moreLinks = links.length === MAX_LINKS;
+        if (this.moreLinks) break;
+        seen.add(same);
+        links.push(found);
+      }
+      return [sorted(this.areas), headings, links].filter((group) => group.length)
+        .sort((a, b) => a[0].rank - b[0].rank).flat().map((found) => found.place);
+    }
+
     /* The list */
 
     open(wasActive) {
       if (!document.body || !window.TuiPlacesRules) return;
       this.wasActive = wasActive;
       this.scrolls = new Map();
+      this.typed = [];
       this.query = '';
+      // The frame on the page stands in for the ring.
+      this.engine.isActiveMode = false;
+      if (this.engine.spotlight) this.engine.spotlight.style.display = 'none';
       this.collect();
       this.build();
       this.isOpen = true;
@@ -170,7 +229,7 @@
     }
 
     build() {
-      const panel = make('div', getComputedStyle(document.body).direction === 'rtl' ? 'tui-places-left' : '');
+      const panel = make('div');
       panel.id = 'tui-places';
       const header = make('div', 'tui-places-header');
       this.queryBox = make('span', 'tui-places-query');
@@ -217,15 +276,28 @@
 
     list() {
       const rules = window.TuiPlacesRules;
-      const typed = this.query.trim();
-      const headings = typed ? this.headings : rules.headingsToShow(this.headings);
-      this.shown = this.areas.concat(headings).filter((p) => !typed || rules.matches(p, typed));
-      this.left = this.headings.length - headings.length;
+      this.moreLinks = false;
+      this.left = 0;
+      if (!this.typed.length) {
+        this.query = '';
+        const headings = rules.headingsToShow(this.headings);
+        this.shown = this.areas.concat(headings);
+        this.left = this.headings.length - headings.length;
+        return;
+      }
+      // Nothing by what was typed: the keyboard may be in another language.
+      const readings = rules.readings(this.typed);
+      for (const reading of readings) {
+        this.query = reading;
+        this.shown = this.find(reading);
+        if (this.shown.length) return;
+      }
+      this.query = readings[0];
     }
 
     render() {
       this.body.textContent = '';
-      this.queryBox.textContent = this.query || 'Type to find';
+      this.queryBox.textContent = this.query || 'Type to find a heading, link or button';
       this.queryBox.classList.toggle('tui-places-empty', !this.query);
       const levels = this.shown.filter((p) => p.kind === 'heading').map((p) => p.level);
       const top = Math.min(...levels);
@@ -234,17 +306,18 @@
 
       this.rows = this.shown.map((place, i) => {
         const heading = place.kind === 'heading';
-        const name = heading ? 'Headings' : 'On this page';
+        const named = heading || place.kind === 'link';
+        const name = heading ? 'Headings' : named ? 'Links and buttons' : 'On this page';
         if (name !== group) this.body.appendChild(make('div', 'tui-places-group', name));
         group = name;
 
         const row = make('div', 'tui-places-row');
-        if (heading) row.style.setProperty('--tui-depth', String(place.level - top));
+        if (heading && !this.query) row.style.setProperty('--tui-depth', String(place.level - top));
         if (place === here) row.classList.add('tui-places-here');
-        const text = make('span', 'tui-places-name', heading ? place.name : place.label);
+        const text = make('span', 'tui-places-name', named ? place.name : place.label);
         text.dir = 'auto';
         row.appendChild(text);
-        if (!heading && place.name && place.name.toLowerCase() !== place.label.toLowerCase()) {
+        if (!named && place.name && place.name.toLowerCase() !== place.label.toLowerCase()) {
           const detail = make('span', 'tui-places-detail', place.name);
           detail.dir = 'auto';
           row.appendChild(detail);
@@ -260,9 +333,10 @@
       if (!this.shown.length) {
         this.body.appendChild(make('div', 'tui-places-none',
           this.query ? 'Nothing by that name'
-            : `This ${this.inDialog ? 'dialog' : 'page'} does not mark its parts. The arrows still reach everything.`));
+            : `This ${this.inDialog ? 'dialog' : 'page'} does not mark its parts. Type to find a link or a button.`));
       }
-      this.more.textContent = !this.left ? ''
+      this.more.textContent = this.moreLinks ? 'More links and buttons match: keep typing'
+        : !this.left ? ''
         : this.left === 1 ? '1 smaller heading: type to find it' : `${this.left} smaller headings: type to find them`;
     }
 
@@ -308,18 +382,30 @@
       const el = place.el;
       const covered = engine.coveredEdges(el);
       const r = el.getBoundingClientRect();
-      const small = place.kind === 'write' || place.kind === 'search';
-      const lowest = small ? window.innerHeight - covered.bottom - r.height : window.innerHeight / 2;
-      if (r.top >= covered.top && r.top <= lowest) return;
+      const small = place.kind === 'write' || place.kind === 'search' || place.kind === 'link';
+      const under = this.panelOver(r);
+      const first = Math.max(covered.top, under);
+      const lowest = small ? window.innerHeight - covered.bottom - r.height : (window.innerHeight + under) / 2;
+      if (r.top >= first && r.top <= lowest) return;
+      // A short heading fits beside the list, but what it heads does not.
+      const aim = this.isOpen && place.kind === 'heading'
+        ? Math.max(first, this.panel.getBoundingClientRect().bottom) : first;
       const saved = el.style.scrollMarginTop;
       const styled = el.hasAttribute('style');
-      el.style.scrollMarginTop = `${covered.top + GAP}px`;
-      el.scrollIntoView({ behavior: behavior, block: small ? 'center' : 'start', inline: 'nearest' });
+      el.style.scrollMarginTop = `${aim + GAP}px`;
+      el.scrollIntoView({ behavior: behavior, block: small && !under ? 'center' : 'start', inline: 'nearest' });
       el.style.scrollMarginTop = saved;
       // In an editor an empty style="" would be a change to the document.
       // Asked for first: Chrome writes the attribute only when it is read,
       // and removing it before that leaves it to appear later.
       if (!styled && el.hasAttribute('style')) el.removeAttribute('style');
+    }
+
+    /** How far down the list reaches over a place of this rect; 0 where it is beside it. */
+    panelOver(rect) {
+      if (!this.isOpen) return 0;
+      const panel = this.panel.getBoundingClientRect();
+      return rect.left < panel.right && rect.right > panel.left ? panel.bottom : 0;
     }
 
     /** The frame round the place being looked at: the part of it on screen. */
@@ -368,6 +454,7 @@
     landing(place) {
       const engine = this.engine;
       const el = place.el;
+      if (place.kind === 'link') return el;
       if (place.kind === 'top') return engine.findBestCandidate(null, 'ArrowDown', null);
       if (place.kind === 'heading') {
         // A story's headline is its link. A small link beside the text (#,
@@ -458,6 +545,13 @@
      */
     handleKey(e) {
       const types = Array.from(e.key || '').length === 1;
+      if (window.TuiPlacesRules.opensPlaces(e)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        // Held down since it opened the list, it does not close it.
+        if (!e.repeat) this.cancel();
+        return;
+      }
       const altGr = types && !!e.getModifierState && e.getModifierState('AltGraph');
       if ((e.ctrlKey || e.metaKey || e.altKey) && !altGr) return;
       if (/^F\d+$/.test(e.key) && e.key !== 'F10') return;
@@ -484,10 +578,10 @@
         case 'End': move(last); return;
       }
       if (e.key === 'Backspace') {
-        if (!this.query) return;
-        this.query = Array.from(this.query).slice(0, -1).join('');
-      } else if (types && (e.key !== ' ' || this.query)) {
-        this.query += e.key;
+        if (!this.typed.length) return;
+        this.typed.pop();
+      } else if (types && (e.key !== ' ' || this.typed.length)) {
+        this.typed.push({ key: e.key, code: e.code });
       } else {
         return;
       }

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Finding a link by name</title>
+<style>
+  body { margin: 0; font: 16px sans-serif; }
+  header { display: flex; gap: 20px; height: 56px; align-items: center; }
+  main { padding: 16px; width: 900px; margin: 0 auto; }
+  p { height: 500px; margin: 8px 0; }
+</style>
+</head>
+<body>
+  <header>
+    <a id="home" href="#home">Home</a>
+    <a id="join" href="#join">Sign in</a>
+    <button id="bell" aria-label="Alerts"><svg width="20" height="20"></svg></button>
+    <a href="#hidden" style="display:none">Sign out</a>
+  </header>
+  <main>
+    <h1>Kitchen notes</h1>
+    <p><a id="first" href="#first">Read</a> <a href="#taco">Taco</a></p>
+    <h2 id="cooking"><a id="cooking-link" href="#cook">Cooking</a></h2><p></p>
+    <h2 id="hebrew">שלום</h2><p></p>
+    <div id="many"></div>
+    <a id="card" href="#card"><h3>Knives</h3><span>How to sharpen them</span></a>
+    <button id="shut" aria-label="Close">×</button>
+    <a id="sign-up" href="#up">Now sign the form</a>
+  </main>
+  <script>
+    document.getElementById('many').innerHTML = Array.from({ length: 14 }, (_, i) => `<a href="#v${i}">Video ${i}</a> `).join('');
+    let clicks = 0;
+    document.addEventListener('click', () => { clicks++; });
+    function rows() { return Array.from(document.querySelectorAll('#tui-places .tui-places-name')).map(n => n.textContent).join(' | '); }
+    function groups() { return Array.from(document.querySelectorAll('#tui-places .tui-places-group')).map(n => n.textContent).join(' | '); }
+    function press(key, code) { document.body.dispatchEvent(new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true })); }
+    function check(ok, what) { if (!ok) throw new Error(what); return what; }
+  </script>
+</body>
+</html>

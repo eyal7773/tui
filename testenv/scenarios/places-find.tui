@@ -1,0 +1,55 @@
+# Ctrl+Q opens Go to… in the middle near the top. Typing finds links and buttons as well, the nearest to the start of a name first, also with the keyboard in another language; what is looked at is below the list, Enter puts the ring on it without a click, and Ctrl+Q again puts everything back.
+pages/places-find.html
+start:css=#first
+key:ArrowRight
+key:ArrowLeft
+expect:css=#first
+key:Control+q
+eval:(() => { const r = document.getElementById('tui-places').getBoundingClientRect(); return check(Math.abs(r.left + r.right - document.documentElement.clientWidth) < 20 && r.top >= 56 && r.bottom < innerHeight * 0.6, 'at ' + [r.left, r.top, r.right, r.bottom].map(Math.round)); })()
+eval:check(rows() === 'Top of page | Main content | Kitchen notes | Cooking | שלום | Knives', rows())
+key:c
+key:o
+eval:check(rows() === 'Cooking | Main content | Taco', rows())
+wait:500
+eval:(() => { const p = document.getElementById('tui-places').getBoundingClientRect().bottom; const t = document.getElementById('cooking').getBoundingClientRect().top; return check(t >= p && t < innerHeight, 'heading at ' + Math.round(t) + ', list ends at ' + Math.round(p)); })()
+shot:places-find
+key:Control+q
+eval:check(!document.getElementById('tui-places') && scrollY === 0, 'closed, scroll ' + scrollY)
+expect-ring:css=#first
+key:Control+q
+type:sign
+eval:check(rows() === 'Sign in | Now sign the form' && groups() === 'Links and buttons', groups() + ': ' + rows())
+key:Enter
+expect:css=#join
+eval:check(clicks === 0, 'clicks ' + clicks)
+key:Control+q
+type:alert
+key:Enter
+expect:css=#bell
+key:Control+q
+type:knives
+eval:check(rows() === 'Knives' && groups() === 'Headings', groups() + ': ' + rows())
+key:Backspace*6
+type:sharpen
+key:Enter
+expect:css=#card
+key:Control+q
+type:close
+key:Enter
+expect:css=#shut
+key:Control+q
+type:video
+eval:check(rows().split(' | ').length === 10 && /keep typing/.test(document.querySelector('.tui-places-more').textContent), rows())
+key:Escape
+key:F10
+key:Control+q
+eval:check(!document.querySelector('.tui-menu-visible') && !!document.getElementById('tui-places'), 'from the menu')
+eval:press('ב', 'KeyC'); press('ם', 'KeyO'); press('ם', 'KeyO')
+eval:check(rows() === 'Cooking' && document.querySelector('.tui-places-query').textContent === 'coo', rows())
+key:Backspace*3
+key:a
+key:k
+key:u
+eval:check(rows() === 'שלום', rows())
+key:Enter
+expect-ring:css=#hebrew

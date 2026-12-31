@@ -101,7 +101,7 @@ class SpatialEngine {
         this.menuContainer = null;
         this.menuItems = [];
         this.selectedMenuIndex = -1;
-        this.places = window.TuiPlaces ? new window.TuiPlaces(this) : null; // F10 > Go to… (see places.js)
+        this.places = window.TuiPlaces ? new window.TuiPlaces(this) : null; // Go to… (see places.js)
 
         // Initialize
         if (document.readyState === 'loading') {
@@ -914,7 +914,7 @@ class SpatialEngine {
             return false;
         }
 
-        if (plain && e.key === 'F10') return false;
+        if ((plain && e.key === 'F10') || this.opensPlaces(e)) return false;
         if (plain && e.key === 'Escape') {
             if (this.closesInPlayer(player)) return true;
             this.leaveVideo(player);
@@ -1846,6 +1846,11 @@ class SpatialEngine {
         }
     }
 
+    /** Is this key Ctrl+Q, straight to Go to… (see places.js)? */
+    opensPlaces(e) {
+        return !!this.places && !!window.TuiPlacesRules && window.TuiPlacesRules.opensPlaces(e);
+    }
+
     handleKeydown(e) {
         // Ours, on its way to the page's player (see giveKeyToPlayer).
         if (e === this.replayedKey) return;
@@ -1906,12 +1911,21 @@ class SpatialEngine {
         // Enter picks an item of a right-click menu, and the menu closes;
         // Tab and F10 leave it. Escape is no longer the menu's after them.
         if (this.contextMenu && e.key === 'Enter') this.closeContextMenu(e.key);
-        else if (this.contextMenu && (e.key === 'Tab' || e.key === 'F10')) this.endContextMenu();
+        else if (this.contextMenu && (e.key === 'Tab' || e.key === 'F10' || this.opensPlaces(e))) this.endContextMenu();
 
         if (e.key === 'F10' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
             e.preventDefault();
             e.stopPropagation();
             this.toggleMenu();
+            return;
+        }
+
+        if (this.opensPlaces(e)) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (e.repeat) return;
+            if (this.isMenuOpen) this.executeMenuAction('places');
+            else this.places.open(this.isActiveMode);
             return;
         }
 
@@ -6265,6 +6279,7 @@ class SpatialEngine {
             item.className = 'tui-menu-item';
             item.dataset.action = action;
             item.textContent = label;
+            if (action === 'places') item.dataset.key = 'Ctrl+Q'; // drawn by the stylesheet
             list.appendChild(item);
         }
         container.appendChild(list);
@@ -6440,8 +6455,8 @@ class SpatialEngine {
                 [['Esc'], 'Close it']
             ]],
             ['Going far', [
-                [['F10 Enter'], 'List the page’s parts and headings'],
-                [['↑', '↓'], 'Look at each one. Type to find one'],
+                [['Ctrl+Q', 'F10 Enter'], 'Go to…: the page’s parts and headings'],
+                [['↑', '↓'], 'Look at each one. Type to find one, or any link or button'],
                 [['Enter'], 'Go there. On Search and Write: go in, to type'],
                 [['Esc'], 'Back to where you were']
             ]]

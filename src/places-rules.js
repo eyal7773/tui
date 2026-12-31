@@ -1,5 +1,5 @@
 /**
- * F10 > Go to…: which parts of a page are worth going to straight away, and
+ * Go to… (Ctrl+Q, or F10 > Go to…): which parts of a page are worth going to straight away, and
  * which of them the list shows.
  *
  * Two kinds of page shaped it. An article is read by its headings. An app is
@@ -130,10 +130,60 @@
     return String(text || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
   }
 
-  /** Does a place answer to what was typed: every word, anywhere in it? */
-  function matches(place, query) {
-    const text = plain((place.label || '') + ' ' + (place.name || ''));
-    return plain(query).split(/\s+/).every((word) => text.includes(word));
+  /**
+   * How well a place answers to what was typed, or -1 for not at all. 0 is its
+   * whole name, 1 the start of it, 2 the start of words in it, 3 anywhere. Every
+   * word typed has to be there, in any order.
+   */
+  function rank(place, query) {
+    const typed = plain(query).trim();
+    // Kept on the place: a page may have thousands, asked about on every key.
+    if (!place.names) {
+      place.names = [place.label, place.name, place.also].filter(Boolean).map(plain);
+      place.words = ' ' + place.names.join(' ').replace(/[^\p{L}\p{N}]+/gu, ' ');
+    }
+    const text = place.names.join(' ');
+    const words = typed.split(/\s+/);
+    if (!words.every((word) => text.includes(word))) return -1;
+    if (place.names.includes(typed)) return 0;
+    if (place.names.some((name) => name.startsWith(typed))) return 1;
+    return words.every((word) => place.words.includes(' ' + word)) ? 2 : 3;
+  }
+
+  // What each key types, in the order of KEYS, for the layouts whose letters
+  // are not Latin ones.
+  const KEYS = 'q w e r t y u i o p [ ] a s d f g h j k l ; \' z x c v b n m , . /'.split(' ');
+  const LAYOUTS = [
+    KEYS.join(' '),
+    '/ \' ק ר א ט ו ן ם פ ] [ ש ד ג כ ע י ח ל ך ף , ז ס ב ה נ מ צ ת ץ .',
+    'ض ص ث ق ف غ ع ه خ ح ج د ش س ي ب ل ا ت ن م ك ط ئ ء ؤ ر لا ى ة و ز ظ',
+    'й ц у к е н г ш щ з х ъ ф ы в а п р о л д ж э я ч с м и т ь б ю .',
+    'й ц у к е н г ш щ з х ї ф і в а п р о л д ж є я ч с м и т ь б ю .',
+    '; ς ε ρ τ υ θ ι ο π [ ] α σ δ φ γ η ξ κ λ ; \' ζ χ ψ ω β ν μ , . /'
+  ].map((row) => row.split(' '));
+  const CODES = { BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: '\'', Comma: ',', Period: '.', Slash: '/' };
+
+  /**
+   * What the keys pressed may have been meant to say: first as typed, then as
+   * the same keys type with the keyboard in another language. typed is a list
+   * of { key, code }, as key events have them.
+   */
+  function readings(typed) {
+    const at = typed.map((t) => KEYS.indexOf(CODES[t.code] || String(t.code || '').replace(/^Key/, '').toLowerCase()));
+    const all = [typed.map((t) => t.key).join('')]
+      .concat(LAYOUTS.map((row) => typed.map((t, i) => (at[i] < 0 ? t.key : row[at[i]])).join('')));
+    return Array.from(new Set(all));
+  }
+
+  /**
+   * Is this Ctrl+Q, which opens the list? By the letter where the layout has
+   * Latin ones (on a French keyboard the key in Q's place types A, and Ctrl+A
+   * is not ours), and by the key where it has not.
+   */
+  function opensPlaces(e) {
+    if (!e || !e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) return false;
+    const key = String(e.key || '').toLowerCase();
+    return key === 'q' || (e.code === 'KeyQ' && !/^[a-z]$/.test(key));
   }
 
   /**
@@ -155,7 +205,9 @@
     placeOf: placeOf,
     arrangeAreas: arrangeAreas,
     headingsToShow: headingsToShow,
-    matches: matches,
+    rank: rank,
+    readings: readings,
+    opensPlaces: opensPlaces,
     currentHeading: currentHeading
   };
 })(typeof globalThis !== 'undefined' ? globalThis : self);

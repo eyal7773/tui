@@ -170,7 +170,8 @@ seen to have been heard.
 
 ## Going far on a page
 
-**F10, then Enter, lists the parts of the page**: the top, the main content, the
+**Ctrl+Q opens a search line over the page** (so does **F10**, then Enter), with the
+page's parts under it: the top, the main content, the
 search box, the box to write in, the navigation, named lists (chats, files, mail), the
 sidebar and the footer, then the headings down to level 3.
 
@@ -178,14 +179,19 @@ sidebar and the footer, then the headings down to level 3.
 | :--- | :--- |
 | **↑ / ↓** | Look at the next part: the page scrolls to it and a frame marks it |
 | **Home / End**, **Page Up / Down** | Either end, or eight at a time |
-| Typing | Keeps the parts whose name holds every word typed |
+| Typing | Finds the parts whose name holds every word typed, and links and buttons too. The nearest to the start of a name comes first |
 | **Enter** | Go there. On Search and Write, straight into the box |
-| **Esc** | Back: the page and the ring as they were |
+| **Esc**, **Ctrl+Q** | Back: the page and the ring as they were |
 
 It opens on the heading being read, marked with a dot, and the page does not move
-until the first arrow. With more than 20 headings the deepest levels are left out until
+until the first arrow. What is being looked at is scrolled to below the list. With more than 20 headings the deepest levels are left out until
 something is typed. With a dialog open, only the dialog's parts are listed. Going to a
-heading of a document being edited puts the caret there.
+heading of a document being edited puts the caret there. Enter on a link or a button
+puts the ring on it, and a second Enter clicks it.
+
+With the keyboard in the wrong language, what the same keys type in the other one is
+looked for when nothing else is found: Latin letters from any layout, and Hebrew, Arabic,
+Russian, Ukrainian and Greek ones.
 
 Only what a page says about itself is used (tags, roles, labels), so a page that marks
 none of its parts has a short list or an empty one. Parts inside an iframe are not
@@ -539,6 +545,7 @@ not have it can be excluded (see Excluded sites).
 | **Shift + ↑ / ↓** | Scroll, the ring stays put (see below) |
 | **Shift + ← / →** | Select text (see below) |
 | **Esc** | Leave a text box, or hand the keyboard back to the page |
+| **Ctrl+Q** | Go to a heading, link or button by name (see [Going far on a page](#going-far-on-a-page)) |
 | **F10** | The menu: go to a part of the page (see below), duplicate the page, go back, select text, keyboard shortcuts, report a problem |
 
 ### The popup

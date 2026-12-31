@@ -127,6 +127,14 @@
   color: white;
 }
 
+.tui-menu-item[data-key]::after {
+  content: attr(data-key);
+  float: right;
+  font-size: 12px;
+  line-height: 1.6;
+  opacity: 0.7;
+}
+
 /* Above Report a problem, set apart from what acts on the page. */
 .tui-menu-separator {
   height: 1px;
@@ -591,11 +599,11 @@
   transform: translateX(18px);
 }
 
-/* F10 > Go to…: the page's parts and headings, in the menu's place and
-   colours (see places.js). The page stays in view beside it, so it is no
-   wider than a heading needs. On a page written right to left it stands on
-   the left, off the start of the lines. The page's own rules for div and
-   span must not reach in. */
+/* Go to…: a search line in the middle of the window near its top, and the
+   page's parts and headings under it, in the menu's colours (see places.js).
+   Its top leaves a site's own top bar in view, and its foot leaves the lower
+   half of the window to the place being looked at, which is scrolled to there.
+   The page's own rules for div and span must not reach in. */
 #tui-places,
 #tui-places * {
   all: unset;
@@ -604,15 +612,16 @@
 
 #tui-places {
   position: fixed;
-  top: 20px;
-  right: 20px;
+  top: min(72px, 10vh);
+  right: 0;
   bottom: auto;
-  left: auto;
+  left: 0;
+  margin: 0 auto;
   z-index: 2147483647;
   display: flex;
   flex-direction: column;
-  width: min(320px, calc(100vw - 40px));
-  max-height: min(70vh, 560px);
+  width: min(560px, calc(100vw - 24px));
+  max-height: min(44vh, 440px);
   background: #2d2d2d;
   color: #f2f2f2;
   border: 1px solid #444;
@@ -626,24 +635,23 @@
   user-select: none;
 }
 
-#tui-places.tui-places-left {
-  right: auto;
-  left: 20px;
-}
-
 #tui-places .tui-places-header {
   display: flex;
   align-items: baseline;
   gap: 12px;
   flex: none;
-  padding: 10px 15px;
+  margin: 8px;
+  padding: 7px 10px;
+  font-size: 16px;
   background: #1a1a1a;
-  border-bottom: 1px solid #444;
+  border: 1px solid #6b6b6b;
+  border-radius: 5px;
 }
 
 #tui-places .tui-places-title {
   flex: none;
-  font-weight: bold;
+  font-size: 14px;
+  color: #bbb;
 }
 
 #tui-places .tui-places-query {
@@ -658,6 +666,22 @@
 
 #tui-places .tui-places-query.tui-places-empty {
   color: #999;
+}
+
+/* A caret: what is typed goes here, though it is no text box (see places.js). */
+#tui-places .tui-places-query::after,
+#tui-places .tui-places-query.tui-places-empty::before {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin: 0 1px;
+  vertical-align: -0.2em;
+  background: #fff;
+}
+
+#tui-places .tui-places-query.tui-places-empty::after {
+  content: none;
 }
 
 #tui-places .tui-places-body {
