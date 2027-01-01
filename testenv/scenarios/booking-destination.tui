@@ -1,8 +1,9 @@
-# Booking.com: the destination field's label led back into the field, so ArrowUp never left it (and before, the label put the arrows inside the text box).
+# Booking.com: the destination field's label led back into the field, so ArrowUp never left it (and before, the label put the arrows inside the text box). The sign-in popup of a first visit is closed first.
 https://www.booking.com/
-wait:3000
-key:ArrowDown
-key:ArrowDown
+page:#flights
+eval:(async () => { for (let i = 0; i < 80; i++) { const b = document.querySelector('[aria-label="Dismiss sign in information."]'); if (b) { b.click(); return 'sign-in popup closed'; } await new Promise(r => setTimeout(r, 100)); } return 'no sign-in popup'; })()
+wait:700
+start:css=#accommodations
 key:ArrowDown
 wait:700
 key:ArrowUp

@@ -25,6 +25,8 @@
  *   click:<what>     a real mouse click
  *   type:<text>      type into whatever has focus
  *   wait:<ms>        pause
+ *   page:<css>       wait, 20s at most, until the page has this element. For a
+ *                    live site that may show a bot check before its page
  *   motion:<reduce|no-preference> what the page reports for
  *                    prefers-reduced-motion from now on, as the system
  *                    setting to show fewer animations would
@@ -75,7 +77,7 @@
  *
  * Exit code is 1 when an expect fails, so runs can be scripted. It is 3 when
  * a live site did not serve the page the steps were written for: it did not
- * load, or a start step's element is not on it. Sites change their pages and
+ * load, or the element of a start or page step is not on it. Sites change their pages and
  * serve other layouts at times; that says nothing about the extension.
  */
 
@@ -396,6 +398,16 @@ async function runStep(page, step, state) {
         case 'click': (await find(page, arg)).click(); await page.waitForTimeout(500); break;
         case 'type': await page.keyboard.type(arg); break;
         case 'wait': await page.waitForTimeout(Number(arg) || 500); break;
+        case 'page': {
+            try {
+                await page.waitForSelector(arg, { state: 'attached', timeout: 20000 });
+            } catch (e) {
+                const why = `No ${arg} on the page`;
+                throw state.live ? new SiteChanged(`${why}: the site did not serve the page the steps were written for`) : new Error(why);
+            }
+            console.log(`  page   has ${arg}`);
+            break;
+        }
         case 'motion': await page.emulateMedia({ reducedMotion: arg || 'reduce' }); console.log(`  motion ${arg || 'reduce'}`); break;
         case 'goto': await page.goto(arg, { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(1500); break;
         case 'eval': console.log('  eval  ', await page.evaluate(arg)); break;

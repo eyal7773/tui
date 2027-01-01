@@ -132,6 +132,11 @@
       return 'switch cue ' + JSON.stringify(want);
     };
 
+    // Resolves once the page has been drawn again. On a busy computer the fade
+    // can be over with the ring not hidden yet; it is hidden before the next
+    // drawing, so nobody sees it, but a check in between would.
+    window.painted = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r('drawn'))));
+
     // The ring is up, and not on its way out.
     window.ringShown = () => {
       const s = document.getElementById('tui-spotlight');

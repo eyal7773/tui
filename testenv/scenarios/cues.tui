@@ -25,6 +25,7 @@ eval:(() => { document.body.style.overflow = ''; return 'unlocked'; })()
 key:ArrowDown
 eval:(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); const s = document.getElementById('tui-spotlight'); if (s.style.display === 'none' || !s.getAnimations().length) throw new Error('the ring did not fade out'); return 'ring fading'; })()
 wait:300
+eval:painted()
 eval:expectSwitch({ shown: true, on: false, still: false, label: 'TUI Navigator off: Escape turns it back on' })
 eval:(() => { if (ringShown()) throw new Error('the ring is still up'); return 'ring gone'; })()
 key:Escape

@@ -11,8 +11,8 @@
  * worth keeping as one, so a later change cannot quietly bring it back.
  *
  * A scenario on a live site is SKIP, not FAIL, when the site did not serve
- * the page it was written for (tui.js exits 3): the page did not load, or a
- * start step's element is gone. --local leaves the live sites out, for a
+ * the page it was written for (tui.js exits 3): the page did not load, or the
+ * element of a start or page step is not there. --local leaves the live sites out, for a
  * quick run whose result depends on the extension only. Two runs at the same
  * time need a --profile each.
  */
